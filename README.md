@@ -3,64 +3,64 @@
 [![CI](https://github.com/vophuocthanh/dipro-impact-analyzer/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/vophuocthanh/dipro-impact-analyzer/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-Evidence-based change impact analysis for TypeScript/JavaScript (React / Next.js) projects.
+Công cụ nội bộ của DIPRO: phân tích **một thay đổi code ảnh hưởng tới đâu** trong dự án TypeScript/JavaScript (React / Next.js), dựa trên bằng chứng.
 
-Git diff → symbol-level changes → dependency graph (TypeChecker) → reverse traversal → affected components, hooks, routes, state and tests. Every finding carries a dependency path, the source line that proves each hop, and a confidence. What the analyzer cannot prove is listed under _Analysis limits_, never guessed.
+Git diff → thay đổi ở cấp symbol → đồ thị phụ thuộc (TypeChecker) → duyệt ngược → component, hook, route, state và test bị ảnh hưởng. Mỗi kết quả đều có đường phụ thuộc, dòng code chứng minh từng bước và độ tin cậy. Chỗ nào công cụ không chứng minh được thì ghi vào _Giới hạn phân tích_, không đoán.
 
-- **CLI**: analyze two branches or uncommitted changes; Markdown or JSON report.
-- **CI**: analyze every pull/merge request on GitHub Actions or GitLab CI; optional PR comment and merge gate.
-- **Dashboard + API**: projects, live analysis progress, impact explorer, dependency graph, diff, risk center, run comparison and trends.
-- **Risk**: rule-based review priority with evidence (not a probability of a bug).
-- **AI (optional, off by default)**: change summary, regression test plan, review checklist; every claim must cite evidence from the analysis.
+- **CLI:** so sánh hai nhánh hoặc thay đổi chưa commit; xuất báo cáo Markdown hoặc JSON.
+- **CI:** phân tích mọi pull request / merge request trên GitHub Actions hoặc GitLab CI; comment lên PR và chặn merge khi được bật.
+- **Dashboard + API:** dự án, tiến độ phân tích trực tiếp, xem ảnh hưởng, đồ thị phụ thuộc, diff, Risk Center, so sánh các lần phân tích và xu hướng.
+- **Rủi ro:** điểm ưu tiên review theo luật, có bằng chứng (không phải xác suất có bug).
+- **AI (tùy chọn, tắt mặc định):** tóm tắt thay đổi, kế hoạch test hồi quy, checklist review; mọi nhận định phải trích bằng chứng từ kết quả phân tích.
 
-## Contents
+## Mục lục
 
-- [Install the CLI](#install-the-cli)
-- [Run from source](#run-from-source)
+- [Cài CLI](#cài-cli)
+- [Chạy từ source](#chạy-từ-source)
 - [CI](#ci)
-- [Dashboard and API](#dashboard-and-api)
-- [Project configuration](#project-configuration)
-- [Risk and shared state](#risk-and-shared-state)
-- [AI insights](#ai-insights)
-- [How it works](#how-it-works)
-- [Repository layout](#repository-layout)
-- [Development](#development)
-- [Roadmap](#roadmap)
+- [Dashboard và API](#dashboard-và-api)
+- [Cấu hình dự án](#cấu-hình-dự-án)
+- [Rủi ro, state và test](#rủi-ro-state-và-test)
+- [AI](#ai)
+- [Cách hoạt động](#cách-hoạt-động)
+- [Cấu trúc repo](#cấu-trúc-repo)
+- [Phát triển](#phát-triển)
+- [Lộ trình](#lộ-trình)
 - [License](#license)
 
-## Install the CLI
+## Cài CLI
 
-Needs Node ≥ 22.18 and git.
+Cần Node ≥ 22.18 và git.
 
 ```bash
 npm install -g https://github.com/vophuocthanh/dipro-impact-analyzer/releases/download/cli-v0.7.0/dipro-impact-cli-0.7.0.tgz
 
-dipro-impact analyze -p /path/to/project -b dev -H feature/update-auth   # branch vs branch (from their merge-base)
-dipro-impact analyze -p /path/to/project -b HEAD                          # uncommitted changes vs HEAD
-dipro-impact analyze ... -f json -o reports/impact.json                   # also: -d <maxDepth>, --no-cache
-dipro-impact project scan /path/to/project                                # framework, router, libraries, modules
+dipro-impact analyze -p /path/to/project -b dev -H feature/update-auth   # so sánh 2 nhánh (từ điểm rẽ nhánh)
+dipro-impact analyze -p /path/to/project -b HEAD                          # thay đổi chưa commit so với HEAD
+dipro-impact analyze ... -f json -o reports/impact.json                   # thêm: -d <độ sâu>, --no-cache
+dipro-impact project scan /path/to/project                                # framework, router, thư viện, module
 dipro-impact --help
 ```
 
-The analyzer only reads the repository: it never checks out, writes the worktree or touches the index. Releases: [GitHub Releases](https://github.com/vophuocthanh/dipro-impact-analyzer/releases) (tags `cli-v*`).
+Công cụ chỉ **đọc** repo: không checkout, không ghi vào worktree hay index. Các bản phát hành: [GitHub Releases](https://github.com/vophuocthanh/dipro-impact-analyzer/releases) (tag `cli-v*`).
 
-## Run from source
+## Chạy từ source
 
 ```bash
-nvm use                       # Node 26 (.nvmrc); >= 22.18 works
+nvm use                       # Node 26 (.nvmrc); >= 22.18 là được
 pnpm install
-cp .env.example .env          # DATABASE_URL etc.; never commit it
-pnpm db:local                 # local Postgres in Docker on 127.0.0.1:5433 (required for client projects, ADR-004)
-pnpm db:migrate               # apply migrations (the API also does this at startup)
+cp .env.example .env          # DATABASE_URL...; không bao giờ commit file này
+pnpm db:local                 # Postgres local trong Docker ở 127.0.0.1:5433 (bắt buộc với dự án khách hàng, ADR-004)
+pnpm db:migrate               # chạy migration (API cũng tự chạy khi khởi động)
 
 pnpm cli analyze -p /path/to/project -b dev -H feature/update-auth
-pnpm cli analyze -p /path/to/project -b HEAD --save           # persist the run (source fragments redacted)
-pnpm cli diff dev feature/update-auth -p /path/to/project     # changed files only
-pnpm cli project add /path/to/project                         # scan + register in DATABASE_URL
-pnpm cli project reindex /path/to/project                     # cache the HEAD snapshot [-r <ref>] [--full]
+pnpm cli analyze -p /path/to/project -b HEAD --save           # lưu lần phân tích vào DB (đã ẩn source)
+pnpm cli diff dev feature/update-auth -p /path/to/project     # chỉ liệt kê file thay đổi
+pnpm cli project add /path/to/project                         # quét + đăng ký dự án vào DATABASE_URL
+pnpm cli project reindex /path/to/project                     # cache snapshot của HEAD [-r <ref>] [--full]
 ```
 
-`--save` stores the run with source fragments redacted unless `--keep-source` is given and the project's config allows it.
+`--save` lưu kết quả với các đoạn source đã bị ẩn, trừ khi có `--keep-source` và cấu hình dự án cho phép.
 
 ## CI
 
@@ -68,30 +68,40 @@ pnpm cli project reindex /path/to/project                     # cache the HEAD s
 dipro-impact ci -o impact-report.md --comment --fail-on high
 ```
 
-Base and head come from the CI environment (GitHub `pull_request` event, GitLab merge request pipeline). The full report goes to a file, a short summary to stdout and the GitHub job summary. A PR/MR comment is posted only with `--comment` and is updated on later pushes instead of piling up; the job fails only with `--fail-on`. Nothing is sent to an AI.
+Base và head được lấy từ môi trường CI (event `pull_request` của GitHub, pipeline merge request của GitLab).
 
-Workflow files for GitHub Actions and GitLab CI: [docs/ci.md](docs/ci.md). Decisions: [ADR-014](docs/adr/ADR-014-history-and-ci.md), [ADR-015](docs/adr/ADR-015-cli-package.md).
+- Báo cáo đầy đủ ghi ra file; tóm tắt ngắn in ra stdout và job summary của GitHub.
+- Chỉ comment lên PR/MR khi có `--comment`; các lần push sau sửa lại đúng comment đó, không đăng thêm.
+- Job chỉ fail khi có `--fail-on`.
+- Không gửi gì cho AI.
 
-## Dashboard and API
+File workflow mẫu cho GitHub Actions và GitLab CI: [docs/ci.md](docs/ci.md). Quyết định thiết kế: [ADR-014](docs/adr/ADR-014-history-and-ci.md), [ADR-015](docs/adr/ADR-015-cli-package.md).
+
+## Dashboard và API
 
 ```bash
-pnpm --filter @dipro/api dev    # API on http://127.0.0.1:4000/api/v1 (creates ~/.dipro/api-token)
-pnpm --filter @dipro/web dev    # dashboard on http://127.0.0.1:3000
-open http://127.0.0.1:4000/api/docs   # Swagger UI; "Authorize" with the token to try calls
+pnpm --filter @dipro/api dev    # API tại http://127.0.0.1:4000/api/v1 (tạo token ở ~/.dipro/api-token)
+pnpm --filter @dipro/web dev    # dashboard tại http://127.0.0.1:3000
+open http://127.0.0.1:4000/api/docs   # Swagger UI; bấm "Authorize" và dán token để gọi thử
 ```
 
-**Dashboard.** Projects; new analysis (two branches or uncommitted changes) with live progress; per analysis: overview with review hotspots, impact explorer (dependency chain with `file:line` evidence, source lines, feedback), risk center, dependency graph, diff, AI & test plan. On a project page: run history, comparison of two runs (impact found newly or gone, risk changes) and trends across runs (code affected or changed again and again, shared dependencies). The dashboard calls the API through its own server-side proxy, which adds the token: the browser never holds it. Set `DIPRO_API_URL` if the API is not on `127.0.0.1:4000`.
+**Dashboard.**
 
-**API.** OpenAPI 3.1 at `/api/docs/json` (YAML: `/api/docs/yaml`), generated from the Zod schemas in `packages/contracts`; a test checks it lists exactly the routes the API serves.
+- Danh sách dự án; tạo lần phân tích mới (2 nhánh hoặc thay đổi chưa commit) và xem tiến độ trực tiếp.
+- Mỗi lần phân tích có các tab: Tổng quan (kèm điểm cần review trước), Ảnh hưởng (chuỗi phụ thuộc với bằng chứng `file:line`, đoạn code, feedback), Rủi ro, Đồ thị phụ thuộc, Diff, AI & kế hoạch test.
+- Trang dự án: lịch sử phân tích, so sánh 2 lần phân tích (ảnh hưởng mới xuất hiện hay không còn, risk thay đổi), và xu hướng qua nhiều lần (code hay bị ảnh hưởng, hay bị sửa, phụ thuộc chung).
+- Dashboard gọi API qua proxy phía server của nó, proxy tự gắn token: trình duyệt không bao giờ giữ token. Đặt `DIPRO_API_URL` nếu API không chạy ở `127.0.0.1:4000`.
 
-- Every request needs `Authorization: Bearer <token>`: `DIPRO_TOKEN`, or the generated `~/.dipro/api-token`.
-- Projects can only be registered under `DIPRO_ALLOWED_ROOTS` (comma-separated, default: home directory). CORS allows only `DIPRO_WEB_ORIGIN` (default `http://localhost:3000`).
-- `DIPRO_CONCURRENCY` (default 2) analyses run at once, ~1–1.5 GB each; up to `DIPRO_MAX_QUEUE` (default 20) wait, beyond that `POST .../analyses` returns 503 with `Retry-After`. An identical unfinished request is joined (`reused: true`).
-- Main routes: `POST /projects {path}`, `POST /projects/:id/analyses {base, head?}` → 202, `GET /analyses/:id/events` (SSE), `/status`, `/changes`, `/impacts`, `/risks`, `/state`, `/tests`, `/result`, `/report` (Markdown), `/compare?with=`, `GET /projects/:id/trends`, `/projects/:id/graph`, `/projects/:id/nodes/:nodeId[/dependencies|/consumers|/paths?to=]`.
+**API.** Spec OpenAPI 3.1 ở `/api/docs/json` (YAML: `/api/docs/yaml`), sinh từ schema Zod trong `packages/contracts`; có test bảo đảm spec liệt kê đúng các route API đang phục vụ.
 
-## Project configuration
+- Mọi request cần `Authorization: Bearer <token>`: lấy từ `DIPRO_TOKEN`, hoặc file `~/.dipro/api-token` được tạo tự động.
+- Chỉ đăng ký được dự án nằm trong `DIPRO_ALLOWED_ROOTS` (phân cách bằng dấu phẩy, mặc định: thư mục home). CORS chỉ cho phép `DIPRO_WEB_ORIGIN` (mặc định `http://localhost:3000`).
+- Chạy cùng lúc tối đa `DIPRO_CONCURRENCY` lần phân tích (mặc định 2, mỗi lần khoảng 1–1,5 GB RAM). Tối đa `DIPRO_MAX_QUEUE` (mặc định 20) lần được xếp hàng; vượt quá thì `POST .../analyses` trả 503 kèm `Retry-After`. Request giống hệt một lần đang chạy thì dùng chung lần đó (`reused: true`).
+- Route chính: `POST /projects {path}`, `POST /projects/:id/analyses {base, head?}` → 202, `GET /analyses/:id/events` (SSE), `/status`, `/changes`, `/impacts`, `/risks`, `/state`, `/tests`, `/result`, `/report` (Markdown), `/compare?with=`, `GET /projects/:id/trends`, `/projects/:id/graph`, `/projects/:id/nodes/:nodeId[/dependencies|/consumers|/paths?to=]`.
 
-Optional `.dipro/config.json` in the analyzed project. It is validated; an invalid file is reported field by field.
+## Cấu hình dự án
+
+File `.dipro/config.json` (không bắt buộc) đặt trong dự án được phân tích. File được kiểm tra hợp lệ; sai ở trường nào thì báo đúng trường đó.
 
 ```json
 {
@@ -103,72 +113,92 @@ Optional `.dipro/config.json` in the analyzed project. It is validated; an inval
 }
 ```
 
-`redactSource` (default `true`) keeps source fragments out of the database and out of AI requests. A risk weight of 0 turns that rule off; unknown rule ids are rejected.
+- `redactSource` (mặc định `true`): không lưu đoạn source vào DB và không gửi source cho AI.
+- `risk.weights`: đặt trọng số 0 để tắt một luật; ID luật không tồn tại sẽ bị từ chối.
 
-## Risk and shared state
+## Rủi ro, state và test
 
-- **Shared state:** Redux Toolkit slices (by store key), React context (provider → `useContext` readers), TanStack Query keys (`invalidateQueries` / `setQueryData` → `useQuery` readers, prefix-matched through key factories) and Zustand stores. Reported as _Affected state_ through `state` edges with confidence < 1 ([ADR-012](docs/adr/ADR-012-state-and-risk.md)).
-- **Risk:** 13 rules with ids (`auth-change`, `contract-change`, `removed-in-use`, `state-change`, `wide-reach`, `no-related-test`, …). Score = Σ weight × value, capped at 100: an internal review priority, **not a probability of a bug**. Every factor carries `file:line` evidence. Levels: ≥ 60 high, ≥ 35 medium, ≥ 15 low, else info. The top risks are shown as _review hotspots_.
-- **Tests:** related tests are those the traversal reaches, else those named after a changed file; the project's test inventory is grouped by kind (unit, component, integration, e2e, api). "No related test found" is not proof that none exists.
+- **State dùng chung:** Redux Toolkit slice (theo khóa trong store), React Context (provider → nơi gọi `useContext`), khóa TanStack Query (`invalidateQueries` / `setQueryData` → nơi gọi `useQuery`, khớp theo tiền tố qua key factory) và store Zustand. Hiển thị ở mục _State bị ảnh hưởng_, qua cạnh `state` có độ tin cậy < 1 ([ADR-012](docs/adr/ADR-012-state-and-risk.md)).
+- **Rủi ro:** 13 luật có ID (`auth-change`, `contract-change`, `removed-in-use`, `state-change`, `wide-reach`, `no-related-test`, …). Điểm = Σ trọng số × mức khớp, tối đa 100: đây là **độ ưu tiên review nội bộ, không phải xác suất có bug**. Mỗi yếu tố đều có bằng chứng `file:line`. Mức: ≥ 60 cao, ≥ 35 trung bình, ≥ 15 thấp, còn lại là info. Các risk cao nhất được hiện thành _điểm cần review trước_.
+- **Test:** test liên quan là test mà phép duyệt đi tới, nếu không có thì là test đặt tên theo file thay đổi. Danh sách test của dự án được nhóm theo loại (unit, component, integration, e2e, api). "Chưa thấy test liên quan" không có nghĩa là chắc chắn không có test.
 
-## AI insights
+## AI
 
-Off by default; everything above works without it. To turn it on, sign in once (`ant auth login`, or set `ANTHROPIC_API_KEY`) and start the API with `DIPRO_AI=claude` (optional: `DIPRO_AI_MODEL`, `DIPRO_AI_EFFORT`, `DIPRO_AI_LANGUAGE`, default Vietnamese). Calls are billed to the Claude Console account.
+Tắt mặc định; mọi chức năng ở trên chạy được khi không có AI.
 
-- One structured call per analysis: change summary, behavior changes, regression test scenarios, review checklist, review comment drafts (shown only, never posted). All labelled **AI-inferred**.
-- Every claim cites evidence ids from the analysis; claims citing anything else are dropped and counted ([ADR-013](docs/adr/ADR-013-ai-insights.md)).
-- Sent: file paths, symbol names, change kinds, categories, risks. Code only when the project sets `redactSource: false`; `.env`/key files and lines that look like secrets never.
-- Cached by (model, prompt version, input): asking again costs nothing.
-- Test plan export: `GET /analyses/:id/test-plan?format=md|csv`, or the _AI & kế hoạch test_ tab.
+Để bật: đăng nhập Claude API một lần (`ant auth login`, hoặc đặt `ANTHROPIC_API_KEY`), rồi chạy API với `DIPRO_AI=claude`. Tùy chọn thêm: `DIPRO_AI_MODEL`, `DIPRO_AI_EFFORT`, `DIPRO_AI_LANGUAGE` (mặc định tiếng Việt). Chi phí tính vào tài khoản Claude Console, tách biệt với gói claude.ai.
 
-## How it works
+- Mỗi lần phân tích gọi AI một lần, tạo ra: tóm tắt thay đổi, thay đổi hành vi, kịch bản test hồi quy, checklist review, bản nháp comment review (chỉ hiển thị, không bao giờ tự đăng). Tất cả gắn nhãn **AI-inferred**.
+- Mọi nhận định phải trích ID bằng chứng có trong kết quả phân tích; nhận định trích thứ khác bị loại và được đếm ([ADR-013](docs/adr/ADR-013-ai-insights.md)).
+- Dữ liệu gửi đi: đường dẫn file, tên symbol, loại thay đổi, phân loại, risk. Chỉ gửi code khi dự án đặt `redactSource: false`. File `.env`/key và các dòng trông giống secret thì không bao giờ gửi.
+- Có cache theo (model, phiên bản prompt, đầu vào): hỏi lại cùng một kết quả thì không tốn token.
+- Xuất kế hoạch test: `GET /analyses/:id/test-plan?format=md|csv`, hoặc tab _AI & kế hoạch test_.
 
-1. `git merge-base` + `git diff --name-status -M`, read-only: the head revision is extracted with `git archive` into a temp dir, never checked out.
-2. The head tree is loaded with its `tsconfig.json` / `jsconfig.json` (path aliases work). Every identifier is resolved by the TypeChecker through imports, `export *` barrels and aliases to the symbol that declares it, down to class methods and members of exported object literals (`file#authService.login`) → edge `consumer → dependency` with a kind (`imports/calls/renders/uses_hook/type_ref/implements/references/http/state`) and `file:line` evidence. The index is cached per commit in `~/.dipro/cache`.
-3. Changed files' base versions are parsed and compared per symbol, on normalized text (formatting and comments do not count): added / removed / signature_changed / members_added / body_changed / export_changed. Each change gets rule-based categories (ui, business_logic, api, state, auth, validation, database, config, dependency, test) with the rule and line that fired.
-4. Multi-source BFS on reverse edges from the changed symbols, depth-limited. A body-only change does not travel through type-only edges; a pure shape extension reaches only code that must conform to the shape. A reached Next.js `layout`/`template` or `middleware` pulls in the routes it covers. Import cycles are reported.
+## Cách hoạt động
 
-HTTP calls (`fetch`, axios / ky and their instances, house wrappers) are reported as `METHOD /path/:param` and linked to a Next.js `route.ts` handler of the same project. In a monorepo, workspace packages the project depends on are analyzed from source.
+1. `git merge-base` + `git diff --name-status -M`, chỉ đọc: bản head được giải nén bằng `git archive` vào thư mục tạm, không checkout.
+2. Bản head được nạp cùng `tsconfig.json` / `jsconfig.json` (alias đường dẫn hoạt động). TypeChecker resolve từng identifier qua import, barrel `export *` và alias tới symbol khai báo nó, xuống tới method của class và member của object literal được export (`file#authService.login`). Kết quả là cạnh `consumer → dependency` có loại (`imports/calls/renders/uses_hook/type_ref/implements/references/http/state`) và bằng chứng `file:line`. Index được cache theo commit ở `~/.dipro/cache`.
+3. Bản base của các file thay đổi được parse và so sánh theo từng symbol, trên text đã chuẩn hóa (đổi format hay comment không tính là thay đổi): added / removed / signature_changed / members_added / body_changed / export_changed. Mỗi thay đổi được phân loại theo luật (ui, business_logic, api, state, auth, validation, database, config, dependency, test), kèm luật và dòng đã khớp.
+4. BFS nhiều nguồn trên cạnh ngược, bắt đầu từ các symbol thay đổi, có giới hạn độ sâu.
+   - Thay đổi chỉ trong thân hàm không lan qua cạnh chỉ dùng kiểu.
+   - Chỉ mở rộng shape thì chỉ lan tới code phải tuân theo shape đó.
+   - Gặp `layout`/`template` hoặc `middleware` của Next.js thì kéo theo các route nó bao.
+   - Vòng import được báo cáo.
 
-Confidence: `1.0` = TypeChecker-resolved; `0.8` = literal dynamic `import()`/`require()`; `0.7` = import of a name that no longer resolves (removed export); below that, `http` and `state` links. Non-literal dynamic imports, unresolved imports, files > 1 MB and generated files are listed under _Analysis limits_.
+Lời gọi HTTP (`fetch`, axios / ky và instance của chúng, wrapper tự viết) được báo dạng `METHOD /path/:param` và nối tới handler `route.ts` của Next.js trong cùng dự án. Trong monorepo, các package workspace mà dự án phụ thuộc được phân tích từ source.
 
-Accuracy is measured, not assumed: `pnpm bench` runs hand-labelled cases and fails below the thresholds of plan §5.3; the Gate V1 pilot on real repositories is in [docs/plan/gate-v1.md](docs/plan/gate-v1.md).
+Độ tin cậy:
 
-## Repository layout
+| Giá trị  | Ý nghĩa                                                  |
+| -------- | -------------------------------------------------------- |
+| `1.0`    | TypeChecker resolve được                                 |
+| `0.8`    | `import()` / `require()` động với đường dẫn literal      |
+| `0.7`    | import một tên không còn resolve được (export đã bị xóa) |
+| thấp hơn | liên kết `http` và `state`                               |
 
-| Package                    | Role                                                                                         |
+Import động không literal, import không resolve được, file > 1 MB và file sinh tự động được liệt kê ở _Giới hạn phân tích_.
+
+Độ chính xác được đo, không phải giả định: `pnpm bench` chạy các tình huống đã gán nhãn tay và fail khi dưới ngưỡng plan §5.3. Kết quả pilot Gate V1 trên repo thật: [docs/plan/gate-v1.md](docs/plan/gate-v1.md).
+
+## Cấu trúc repo
+
+| Package                    | Vai trò                                                                                      |
 | -------------------------- | -------------------------------------------------------------------------------------------- |
-| `packages/domain`          | Framework-free types (CodeSymbol, DependencyEdge, ImpactFinding, AnalysisResult, …)          |
-| `packages/analysis-engine` | Git adapter, ts-morph indexer, symbol diff, routes, state, risk, impact BFS, Markdown report |
-| `packages/application`     | Use cases and ports (storage, repository, jobs, AI), job runner, run comparison and trends   |
-| `packages/ai-engine`       | Claude provider, context builder with secret scrubbing, evidence check, cache, test plan     |
-| `packages/contracts`       | Zod request schemas, response types and OpenAPI document of `/api/v1`                        |
-| `packages/db`              | Drizzle + Postgres: projects, analysis runs, impact findings, feedback; migrations           |
-| `apps/api`                 | NestJS + Fastify + SWC; analysis in a worker thread; SSE progress; Swagger UI                |
-| `apps/web`                 | Next.js dashboard (Tailwind, TanStack Query, React Flow, react-diff-view); API via proxy     |
-| `apps/cli`                 | `dipro-impact analyze / ci / diff / project`; packaged as `@dipro/impact-cli`                |
-| `benchmarks`               | Labelled fixture cases (`pnpm bench`), real-repo oracle, Gate V1 pilot, AI eval              |
+| `packages/domain`          | Kiểu dữ liệu không phụ thuộc framework (CodeSymbol, DependencyEdge, ImpactFinding, …)        |
+| `packages/analysis-engine` | Git adapter, indexer ts-morph, so sánh symbol, route, state, risk, BFS ảnh hưởng, báo cáo    |
+| `packages/application`     | Use case và port (storage, repository, job, AI), job runner, so sánh run và xu hướng         |
+| `packages/ai-engine`       | Claude provider, dựng context có lọc secret, kiểm bằng chứng, cache, kế hoạch test           |
+| `packages/contracts`       | Schema Zod của request, kiểu response và tài liệu OpenAPI của `/api/v1`                      |
+| `packages/db`              | Drizzle + Postgres: dự án, lần phân tích, finding, feedback; migration                       |
+| `apps/api`                 | NestJS + Fastify + SWC; phân tích trong worker thread; tiến độ qua SSE; Swagger UI           |
+| `apps/web`                 | Dashboard Next.js (Tailwind, TanStack Query, React Flow, react-diff-view); gọi API qua proxy |
+| `apps/cli`                 | `dipro-impact analyze / ci / diff / project`; đóng gói thành `@dipro/impact-cli`             |
+| `benchmarks`               | Tình huống gán nhãn (`pnpm bench`), oracle trên repo thật, pilot Gate V1, eval AI            |
 
-## Development
+## Phát triển
 
 ```bash
-pnpm lint && pnpm typecheck && pnpm test && pnpm bench   # same as CI (Node 22 + 26)
+pnpm lint && pnpm typecheck && pnpm test && pnpm bench   # giống CI (Node 22 + 26)
 pnpm format
-DIPRO_TEST_DATABASE_URL=postgres://... pnpm test         # API e2e tests need a disposable Postgres
-DIPRO_TEST_DATABASE_URL=postgres://... pnpm --filter @dipro/web e2e   # dashboard flow in a real browser
-pnpm oracle /path/to/real/project 150                    # edge precision/recall vs TypeScript findReferences
-pnpm --filter @dipro/cli package                         # build the CLI tarball into apps/cli/dist/
+DIPRO_TEST_DATABASE_URL=postgres://... pnpm test         # test e2e của API cần một Postgres dùng-xong-bỏ
+DIPRO_TEST_DATABASE_URL=postgres://... pnpm --filter @dipro/web e2e   # luồng dashboard trên trình duyệt thật
+pnpm oracle /path/to/real/project 150                    # precision/recall của cạnh so với findReferences của TypeScript
+pnpm --filter @dipro/cli package                         # build file .tgz của CLI vào apps/cli/dist/
 ```
 
-- Layer boundaries are enforced by ESLint ([ADR-002](docs/adr/ADR-002-modular-monolith.md)). Decisions: [docs/adr](docs/adr/README.md). Plan and progress: [docs/plan](docs/plan/implementation-plan.md).
-- Commits follow Conventional Commits (`feat(engine): …`, `fix(cli): …`); work on `feature/*` branches off `dev`.
-- Release the CLI: bump `version` in `apps/cli/package.json`, merge, push tag `cli-v<version>`.
+- Ranh giới giữa các layer được ESLint kiểm tra ([ADR-002](docs/adr/ADR-002-modular-monolith.md)). Quyết định thiết kế: [docs/adr](docs/adr/README.md). Plan và tiến độ: [docs/plan](docs/plan/implementation-plan.md).
+- Commit theo Conventional Commits (`feat(engine): …`, `fix(cli): …`); làm việc trên nhánh `dev`.
+- Phát hành CLI: tăng `version` trong `apps/cli/package.json`, merge, rồi push tag `cli-v<version>`.
 
-## Roadmap
+## Lộ trình
 
-Done: V1 (accuracy core, API, dashboard, Gate V1 passed), V2 (state, tests, risk, AI layer), part of V3 (run history and comparison, trends, CI command, packaged CLI).
+**Đã xong:**
 
-Not yet built: AI eval on real calls (Gate V2), risk feedback, field-level state impact, OpenAI provider, GitHub App and webhooks, team and permissions, shared Postgres with a repo worker, team report. Details: [docs/plan/implementation-plan.md](docs/plan/implementation-plan.md).
+- V1: lõi phân tích chính xác, API, dashboard; Gate V1 đạt.
+- V2: state, test, risk, lớp AI.
+- Một phần V3: lịch sử và so sánh lần phân tích, xu hướng, lệnh CI, đóng gói CLI.
+
+**Chưa làm:** eval AI với lời gọi thật (Gate V2), feedback cho risk, ảnh hưởng state ở cấp field, provider OpenAI, GitHub App và webhook, team và phân quyền, Postgres dùng chung kèm worker, báo cáo theo team. Chi tiết: [docs/plan/implementation-plan.md](docs/plan/implementation-plan.md).
 
 ## License
 
