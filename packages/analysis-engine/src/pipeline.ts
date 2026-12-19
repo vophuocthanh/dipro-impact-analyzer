@@ -41,6 +41,11 @@ export interface AnalyzeInput {
   /** Whole-analysis budget. Default 10 minutes. */
   timeoutMs?: number;
   signal?: AbortSignal;
+  /**
+   * Cancel flag shared with another thread (`Int32Array` over a SharedArrayBuffer, non-zero = cancel). A worker
+   * busy building the index cannot receive abort events, but it reads this at every checkpoint and still cleans up.
+   */
+  cancelFlag?: Int32Array;
   onProgress?: (stage: string) => void;
   /** Defaults to the project's `.dipro/config.json` (working tree). */
   config?: DiproConfig;
@@ -117,6 +122,23 @@ async function indexSnapshot(
 const defaultCacheDir = (dir: string | false | undefined) =>
   dir === false ? null : (dir ?? join(homedir(), ".dipro", "cache"));
 
+/** Symbol graph of a commit (cached snapshot when available), for graph queries. */
+export async function loadGraph(input: {
+  projectPath: string;
+  ref?: string;
+  cacheDir?: string | false;
+  config?: DiproConfig;
+}): Promise<{ commit: string; symbols: CodeSymbol[]; edges: DependencyEdge[] }> {
+  const repo = await openRepo(input.projectPath);
+  const commit = await repo.git.resolve(input.ref ?? "HEAD");
+  const { index } = await indexSnapshot(repo, commit, {
+    maxFileBytes: 1_000_000,
+    config: input.config ?? loadConfig(repo.projectPath),
+    cacheDir: defaultCacheDir(input.cacheDir),
+  });
+  return { commit, symbols: [...index.symbols.values()], edges: index.edges };
+}
+
 /** M01.5 rebuild the index snapshot of a commit (V1: full rebuild; `full` also ignores an existing snapshot). */
 export async function reindex(input: {
   projectPath: string;
@@ -153,6 +175,8 @@ export async function analyze(input: AnalyzeInput): Promise<AnalysisResult> {
   // Checked between files too: the index build is synchronous, so timers/abort events can't interrupt it.
   const checkpoint = () => {
     input.signal?.throwIfAborted();
+    if (input.cancelFlag && Atomics.load(input.cancelFlag, 0))
+      throw Object.assign(new Error("Analysis cancelled"), { name: "AbortError" });
     if (Date.now() > deadline)
       throw Object.assign(new Error(`Analysis exceeded ${input.timeoutMs ?? 600_000} ms`), { name: "TimeoutError" });
   };

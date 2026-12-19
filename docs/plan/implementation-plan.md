@@ -225,7 +225,7 @@ Quy ước task: `Pn.k`, gồm package, mô tả, **AC** (acceptance criteria). 
 
 **Thay đổi so với plan:**
 
-- P2.1 `project add` lưu profile vào cột mới `projects.profile` (JSONB). **Cần chạy `pnpm db:push`** trên DB đang dùng.
+- P2.1 `project add` lưu profile vào cột mới `projects.profile` (JSONB). Từ Phase 3 schema đi bằng migration (`pnpm db:migrate`, ADR-008).
 - P2.2 `entryPoints` chưa làm vì V1 chưa có chức năng nào dùng đến (chỉ cần khi phát hiện code chết). `.dipro/config.json` được đọc từ working tree, không lấy theo commit.
 - P2.7 ngoài resolve còn map export `dist` về `src/index.*`. Package chỉ có `dist` sẽ được ghi vào limit `workspace-build-output`.
 
@@ -258,6 +258,16 @@ Quy ước task: `Pn.k`, gồm package, mô tả, **AC** (acceptance criteria). 
 | P3.6 | DB: `index_snapshots` (blob), `changed_symbols`, `impact_findings` (+fingerprint), `finding_feedback`; migration bằng drizzle-kit **generate + migrate** (không dùng `push` sau khi đã có dữ liệu) | Migration test trên DB trống          |
 | P3.7 | API theo bảng mục 7 của plan (`/api/v1/...`), graph query có giới hạn                                                                                                                              | Không endpoint nào trả > `limit` node |
 | P3.8 | Security: repository root allowlist, realpath, chặn symlink escape, validate ref (`-` prefix)                                                                                                      | Test path traversal                   |
+
+**Trạng thái Phase 3 (2026-12-19): xong**, branch `feature/phase-3-api`. Điểm lệch so với bảng trên ghi ở [ADR-008](../adr/ADR-008-api-runtime-and-persistence.md):
+snapshot ở cache đĩa thay vì bảng blob; `changed_symbols`/`finding_feedback` hoãn; node API nằm dưới `/projects/:id/nodes/...`.
+
+- P3.1–P3.4: use case + port trong `packages/application` (unit test với fake port); job runner FIFO, cancel, `interrupted` khi khởi động lại.
+- P3.3: engine chạy trong worker thread, nên API vẫn phản hồi trong lúc index (`/health` ~1 ms). Hủy dừng trong ~1,5 s và dọn thư mục tạm.
+- P3.5: SSE gửi trạng thái hiện tại trước, sau đó từng stage, rồi đóng khi run kết thúc.
+- P3.6: migration `0000_init` chạy được trên DB trống, chạy lại lần 2 vẫn an toàn; CI kiểm tra schema và migration khớp nhau.
+- P3.7/P3.8: e2e (Postgres thật) kiểm tra token, path traversal / symlink, ref bắt đầu bằng `-`, giới hạn graph 500 node, vòng đời analyze → SSE → kết quả.
+- Đã thử trên portfolio và english: đăng ký project, analyze, SSE, graph, hủy.
 
 ### Phase 4 — Dashboard V1 (2 tuần)
 

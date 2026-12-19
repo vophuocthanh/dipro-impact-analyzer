@@ -1,4 +1,4 @@
-export { analyze, reindex, type AnalyzeInput } from "./pipeline.ts";
+export { analyze, reindex, loadGraph, type AnalyzeInput } from "./pipeline.ts";
 export { toMarkdown } from "./report/markdown.ts";
 export { GitRepository } from "./git/git.ts";
 export { ANALYZER_VERSION, buildIndex, extractSymbols, extractSymbolsFromText } from "./code-intelligence/indexer.ts";

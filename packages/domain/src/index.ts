@@ -237,3 +237,35 @@ export interface DiproConfig {
   testDirs: string[];
   redactSource: boolean;
 }
+
+// --- Persistence records and progress events (shared by API, Web and storage) ---
+
+export type AnalysisStatus = "pending" | "running" | "completed" | "failed" | "cancelled" | "interrupted";
+
+export interface ProjectRecord {
+  id: string;
+  name: string;
+  path: string;
+  profile: ProjectProfile | null;
+  /** Overrides `.dipro/config.json` of the repo when set (PATCH /projects/:id). */
+  config: Partial<DiproConfig> | null;
+  createdAt: string;
+}
+
+export interface AnalysisRecord {
+  id: string;
+  projectId: string;
+  baseRef: string;
+  headRef: string;
+  baseCommit: string | null;
+  headCommit: string | null;
+  status: AnalysisStatus;
+  /** Pipeline stage while running (git_diff, index, symbol_diff, impact). */
+  stage: string | null;
+  error: string | null;
+  createdAt: string;
+  finishedAt: string | null;
+}
+
+export type AnalysisEvent =
+  { type: "stage"; stage: string } | { type: "status"; status: AnalysisStatus; error?: string | null };

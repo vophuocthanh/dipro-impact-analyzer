@@ -5,7 +5,8 @@
   "exports": "./src/index.ts",
   "scripts": {
     "typecheck": "tsc -p .",
-    "push": "drizzle-kit push"
+    "generate": "drizzle-kit generate",
+    "migrate": "tsx src/migrate.ts"
   },
   "dependencies": {
     "@dipro/domain": "workspace:*",

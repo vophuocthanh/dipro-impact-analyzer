@@ -1,7 +1,7 @@
 name: CI
 on:
   push:
-    branches: [main, develop]
+    branches: [main, dev]
   pull_request:
 
 jobs:
@@ -10,6 +10,14 @@ jobs:
     strategy:
       matrix:
         node: [22, 26]
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env: { POSTGRES_PASSWORD: test, POSTGRES_DB: dipro_test }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 2s --health-retries 20
+    env:
+      DIPRO_TEST_DATABASE_URL: postgres://postgres:test@localhost:5432/dipro_test
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -20,6 +28,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm format:check
       - run: pnpm lint
+      - name: Schema and migrations in sync
+        run: pnpm --filter @dipro/db generate && git diff --exit-code --stat -- packages/db/migrations && test -z "$(git status --porcelain packages/db/migrations)"
+        env: { DATABASE_URL: "postgres://unused" }
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm bench

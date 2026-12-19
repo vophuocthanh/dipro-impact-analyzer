@@ -51,5 +51,14 @@ export default tseslint.config(
     ],
     "analysis-engine must not depend on persistence, HTTP or UI.",
   ),
-  forbid(["packages/db/**"], ["@dipro/analysis-engine", "@dipro/cli", "ts-morph"], "db is a storage adapter only."),
+  forbid(
+    ["packages/db/**"],
+    ["@dipro/analysis-engine", "@dipro/api", "@dipro/cli", "ts-morph"],
+    "db is a storage adapter only.",
+  ),
+  forbid(
+    ["packages/contracts/**"],
+    ["@dipro/analysis-engine", "@dipro/application", "@dipro/db", "@dipro/api", "@dipro/cli", "node:*", ...INFRA],
+    "contracts are shared with the browser: zod + domain types only.",
+  ),
 );

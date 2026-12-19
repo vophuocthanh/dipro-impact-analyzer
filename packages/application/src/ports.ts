@@ -1,4 +1,13 @@
-import type { AnalysisResult, ProjectProfile } from "@dipro/domain";
+import type {
+  AnalysisRecord,
+  ProjectRecord,
+  AnalysisResult,
+  ChangedFile,
+  CodeSymbol,
+  DependencyEdge,
+  DiproConfig,
+  ProjectProfile,
+} from "@dipro/domain";
 
 /** Persistence boundary. Implementations: Postgres (local Docker for client projects, Neon for internal/dev). */
 export interface StoragePort {
@@ -6,4 +15,69 @@ export interface StoragePort {
   saveAnalysis(result: AnalysisResult): Promise<string>;
   /** Upserts a project by path with its scan profile (no source). Returns the project id. */
   saveProject(profile: ProjectProfile): Promise<string>;
+  listProjects(): Promise<ProjectRecord[]>;
+  getProject(id: string): Promise<ProjectRecord | null>;
+  updateProject(
+    id: string,
+    patch: { name?: string; config?: Partial<DiproConfig> | null },
+  ): Promise<ProjectRecord | null>;
+  deleteProject(id: string): Promise<boolean>;
+
+  createRun(run: { projectId: string; baseRef: string; headRef: string }): Promise<AnalysisRecord>;
+  updateRun(
+    id: string,
+    patch: Partial<Pick<AnalysisRecord, "status" | "stage" | "error" | "baseCommit" | "headCommit" | "finishedAt">>,
+  ): Promise<void>;
+  /** Stores the (already redacted) result and its findings, marks the run completed. */
+  completeRun(id: string, result: AnalysisResult): Promise<void>;
+  getRun(id: string): Promise<AnalysisRecord | null>;
+  getRunResult(id: string): Promise<AnalysisResult | null>;
+  listRuns(projectId: string, limit: number): Promise<AnalysisRecord[]>;
+  /** At startup: runs left pending/running by a previous process become `interrupted`. */
+  interruptUnfinished(): Promise<number>;
+}
+
+export interface AnalyzeRequest {
+  projectPath: string;
+  base: string;
+  head?: string;
+  maxDepth?: number;
+  config?: Partial<DiproConfig>;
+  signal: AbortSignal;
+  onProgress: (stage: string) => void;
+}
+
+/** The analysis engine, seen from the application. */
+export interface AnalyzerPort {
+  analyze(req: AnalyzeRequest): Promise<AnalysisResult>;
+  scan(projectPath: string): Promise<ProjectProfile>;
+  /** Validates the repo's `.dipro/config.json`; throws with a readable message. */
+  checkConfig(projectPath: string): Promise<void>;
+  graph(
+    projectPath: string,
+    ref: string,
+    config?: Partial<DiproConfig>,
+  ): Promise<{ commit: string; symbols: CodeSymbol[]; edges: DependencyEdge[] }>;
+  reindex(
+    projectPath: string,
+    ref: string,
+    full: boolean,
+  ): Promise<{ commit: string; files: number; symbols: number; edges: number; durationMs: number; cacheHit: boolean }>;
+}
+
+/** Read-only access to the user's file system and git. */
+export interface RepositoryPort {
+  /** Real path of an existing directory (symlinks resolved), or null. */
+  realDir(path: string): Promise<string | null>;
+  isGitRepo(path: string): Promise<boolean>;
+  branches(path: string): Promise<{ name: string; commit: string; date: string }[]>;
+  commits(path: string, ref: string, limit: number): Promise<{ commit: string; date: string; subject: string }[]>;
+  diff(path: string, base: string, head?: string): Promise<ChangedFile[]>;
+}
+
+/** Background execution of analyses. */
+export interface JobRunnerPort {
+  enqueue(id: string, job: (signal: AbortSignal) => Promise<void>): void;
+  /** Aborts a running job or drops a queued one. False if unknown. */
+  cancel(id: string): boolean;
 }
