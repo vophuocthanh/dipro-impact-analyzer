@@ -213,7 +213,28 @@ Quy ước task: `Pn.k`, gồm package, mô tả, **AC** (acceptance criteria). 
 
 **Exit P1 = Milestone M2–M4 của plan:** benchmark đạt §5.3 và chạy được trên 1 repo thật cỡ ≥ 1.000 file (đo baseline hiệu năng).
 
-### Phase 2 — Project management, Change classification, API mapping (1,5 tuần)
+### Phase 2 — Project management, Change classification, API mapping (1,5 tuần) — ✅ Hoàn thành 2026-12-19 (branch `feature/phase-2-project-classification`)
+
+**Kết quả đo (2026-12-19):**
+
+- `pnpm bench`: 26 case (7 case mới cho P2.2–P2.7). Changed / impact / routes / categories / api / tests đều P = R = 1.000. Ngưỡng mới: categories ≥ 0,9, api và tests ≥ 0,95.
+- Oracle sau thay đổi: english 1.000 / 1.000, countdown 0.996 / 1.000 (không giảm so với Phase 1).
+- Replay commit thật, 0 crash: english 12 commit trung bình 12,5 s (tăng từ 8,5 s vì giờ index thêm `@efl/shared` và `@efl/config`), portfolio 25 commit 3,4 s.
+- Trên english, rule API tìm ra 56 endpoint qua wrapper `httpClient.get(path) → request() → fetch(buildUrl(path))`, ví dụ `communityApi.week → GET /community/week`.
+- Chạy trên repo thật phát hiện 6 lỗi, đã sửa: rule `auth` khớp nhầm `session`/`refreshXp` (494 → 15 nhãn), `business_logic` khớp nhầm `await`/generic, JSX bị nhầm với `Promise<Metadata>`, chữ trong chuỗi hoặc JSDoc bị coi là identifier, `apps/api` (app ngang hàng) bị kéo vào phân tích, và `/api/users/:id` bị map nhầm sang `users/me`.
+
+**Thay đổi so với plan:**
+
+- P2.1 `project add` lưu profile vào cột mới `projects.profile` (JSONB). **Cần chạy `pnpm db:push`** trên DB đang dùng.
+- P2.2 `entryPoints` chưa làm vì V1 chưa có chức năng nào dùng đến (chỉ cần khi phát hiện code chết). `.dipro/config.json` được đọc từ working tree, không lấy theo commit.
+- P2.7 ngoài resolve còn map export `dist` về `src/index.*`. Package chỉ có `dist` sẽ được ghi vào limit `workspace-build-output`.
+
+**Giới hạn đã biết:**
+
+- Rule phân loại dựa trên tên nên vẫn khớp nhầm khi tên trùng từ khóa, ví dụ icon `nextauth`/`jwt` trong một bảng icon. Khoảng 50% symbol thay đổi không có nhãn, chủ yếu là property i18n, type và hằng số. Precision theo nhãn cần người gán ở Gate V1.
+- API mapping chỉ map tới route handler Next.js trong cùng project. Backend riêng (ví dụ NestJS `apps/api`) chưa được map (Phase 5+). `axios({ url })` dạng object config chưa hỗ trợ.
+- Related tests không liên kết e2e qua URL (`page.goto('/login')` → route); hiện chỉ dựa trên import và tên file.
+- Workspace package dùng tsconfig của app, nên alias riêng bên trong package (ví dụ `@/` của `packages/ui`) chưa được resolve.
 
 | Task | Mô tả                                                                                                                                                                                                                                                                                                   | AC                                              |
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |

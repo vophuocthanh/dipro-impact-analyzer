@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
+import { matchesAny } from "../project/config.ts";
 import {
   Node,
   Project,
@@ -16,6 +17,8 @@ import {
 } from "ts-morph";
 import type {
   AnalysisLimit,
+  ApiCall,
+  DiproConfig,
   CodeSymbol,
   DependencyEdge,
   DependencyKind,
@@ -24,7 +27,7 @@ import type {
 } from "@dipro/domain";
 
 /** Bump whenever extraction output changes: invalidates cached indexes. */
-export const ANALYZER_VERSION = "0.2.0";
+export const ANALYZER_VERSION = "0.3.0";
 export const IGNORED_DIRS = ["node_modules", "dist", "build", ".next", "out", "coverage", ".turbo", ".vercel"];
 const SOURCE_GLOB = "**/*.{ts,tsx,js,jsx,mts,cts,mjs,cjs}";
 const GENERATED = /(\.min\.(js|mjs|cjs)$|\.generated\.|\.gen\.(ts|js)$|(^|\/)__generated__\/|(^|\/)generated\/)/;
@@ -39,12 +42,20 @@ export interface CodeIndex {
   middleware: MiddlewareInfo[];
   /** compilerOptions.paths resolved to project-relative targets, for matching unresolved imports. */
   aliases: { prefix: string; targets: string[] }[];
+  /** HTTP requests found in analyzable files (handlers are matched later, in the pipeline). */
+  apiCalls: ApiCall[];
 }
 
 export interface IndexOptions {
   maxFileBytes?: number;
   /** Called between files; throw to cancel (abort signal or deadline). */
   checkpoint?: () => void;
+  config?: DiproConfig;
+  /**
+   * Monorepo packages (absolute dirs inside the tree being indexed). Their source is analyzed too, with ids
+   * relative to the project (`../../packages/ui/src/button.tsx`), and imports of them are pointed at `src/`.
+   */
+  workspace?: { name: string; dir: string; sourceEntry?: string }[];
 }
 
 const hash = (s: string) => createHash("sha1").update(s).digest("hex");
@@ -316,10 +327,29 @@ export function buildIndex(root: string, opts: IndexOptions = {}): CodeIndex {
   }
   project.addSourceFilesAtPaths([join(root, SOURCE_GLOB), ...IGNORED_DIRS.map((d) => `!${join(root, "**", d, "**")}`)]);
 
+  // Point workspace packages at their source: their `exports` often name build output (`dist/*.d.ts`).
+  const workspace = opts.workspace ?? [];
+  const wsPaths: Record<string, string[]> = {};
+  for (const w of workspace)
+    if (w.sourceEntry) {
+      wsPaths[w.name] = [w.sourceEntry];
+      wsPaths[`${w.name}/*`] = [join(w.dir, "src", "*")];
+    }
+  if (Object.keys(wsPaths).length) {
+    project.compilerOptions.set({ paths: { ...project.getCompilerOptions().paths, ...wsPaths } });
+    project.resolveSourceFileDependencies(); // pull in the package files the project imports
+  }
+  const wsDirs = workspace.map((w) => relative(root, w.dir).split(sep).join("/") + "/");
+
   const rel = (sf: SourceFile) => relative(root, sf.getFilePath()).split(sep).join("/");
+  const config = opts.config;
   const inRoot = (sf: SourceFile) => {
     const r = rel(sf);
-    return !r.startsWith("..") && !sf.isDeclarationFile() && !r.split("/").some((p) => IGNORED_DIRS.includes(p));
+    if (sf.isDeclarationFile() || r.split("/").some((p) => IGNORED_DIRS.includes(p))) return false;
+    if (r.startsWith("..")) return wsDirs.some((d) => r.startsWith(d));
+    if (config && matchesAny(r, config.ignore)) return false;
+    if (config?.sourceDirs.length && !matchesAny(r, [...config.sourceDirs, ...config.testDirs])) return false;
+    return true;
   };
 
   // Skipped files stay in the program (types still resolve) but get no symbols or edges.
@@ -346,9 +376,16 @@ export function buildIndex(root: string, opts: IndexOptions = {}): CodeIndex {
         .join("/"),
     ),
   }));
+  for (const w of workspace) aliases.push({ prefix: w.name, targets: [relative(root, w.dir).split(sep).join("/")] });
   const looksLocal = (spec: string) =>
     !ASSET.test(spec.split("?")[0]!) &&
     (spec.startsWith(".") || spec.startsWith("/") || aliases.some((a) => a.prefix && spec.startsWith(a.prefix)));
+  // An import that lands on a workspace package's declaration file: its source was not found.
+  const buildOutput = (target: SourceFile) =>
+    target.isDeclarationFile() && wsDirs.some((d) => rel(target).startsWith(d));
+  const apiCalls: ApiCall[] = [];
+  const sites: (HttpSite & { call: Node; file: string })[] = [];
+  const calls: { call: Node; file: string }[] = [];
 
   const owners = new Map<ts.Node, string>();
   const symbols = new Map<string, CodeSymbol>();
@@ -378,6 +415,7 @@ export function buildIndex(root: string, opts: IndexOptions = {}): CodeIndex {
     calls: 4,
     renders: 4,
     uses_hook: 4,
+    http: 4,
   };
   const edges = new Map<string, DependencyEdge>();
   const addEdge = (e: DependencyEdge) => {
@@ -412,6 +450,14 @@ export function buildIndex(root: string, opts: IndexOptions = {}): CodeIndex {
               detail: spec,
               specifier: spec,
             });
+        } else if (buildOutput(target)) {
+          limits.push({
+            kind: "workspace-build-output",
+            filePath: file,
+            line: imp.getStartLineNumber(),
+            detail: `${spec} resolves to ${rel(target)}; package source (src/index.*) not found`,
+            specifier: spec,
+          });
         } else if (inProject(target) && !imp.getImportClause()) {
           // Side-effect import: `import "./setup"`.
           addEdge({
@@ -426,6 +472,9 @@ export function buildIndex(root: string, opts: IndexOptions = {}): CodeIndex {
 
       for (const call of sf.getDescendantsOfKind(SyntaxKind.CallExpression)) {
         const callee = call.getExpression();
+        const site = httpCall(call);
+        if (site) sites.push({ ...site, call, file });
+        else calls.push({ call, file });
         const isImport = callee.getKind() === SyntaxKind.ImportKeyword;
         if (!isImport && !(Node.isIdentifier(callee) && callee.getText() === "require")) continue;
         const arg = call.getArguments()[0];
@@ -479,6 +528,19 @@ export function buildIndex(root: string, opts: IndexOptions = {}): CodeIndex {
     }
   }
 
+  for (const s of traceHttpWrappers(sites, calls)) {
+    const { url, baseDropped } = urlPattern(s.urlNode);
+    apiCalls.push({
+      client: s.client,
+      method: s.method,
+      url,
+      baseDropped: baseDropped || s.baseDropped,
+      symbolId: ownerOf(s.call, s.file),
+      filePath: s.file,
+      line: s.call.getStartLineNumber(),
+    });
+  }
+
   return {
     symbols,
     edges: [...edges.values()],
@@ -486,7 +548,220 @@ export function buildIndex(root: string, opts: IndexOptions = {}): CodeIndex {
     limits,
     middleware: findMiddleware(files, rel),
     aliases,
+    apiCalls,
   };
+}
+
+const HTTP_METHODS = new Set(["get", "post", "put", "patch", "delete", "head", "options"]);
+
+/** Library that declares `node`'s symbol: `fetch` from the DOM/Node libs, methods of axios / ky (instances too). */
+function clientOf(node: Node): ApiCall["client"] | undefined {
+  let sym = node.getSymbol();
+  if (sym?.isAlias()) sym = sym.getAliasedSymbol() ?? sym;
+  const file = sym?.getDeclarations()[0]?.getSourceFile().getFilePath() ?? "";
+  if (/\/node_modules\/axios\//.test(file)) return "axios";
+  if (/\/node_modules\/ky\//.test(file)) return "ky";
+  if (node.getText() === "fetch" && /\/(typescript\/lib\/lib\.[\w.]*d\.ts|@types\/node\/|undici)/.test(file))
+    return "fetch";
+  return undefined;
+}
+
+interface HttpSite {
+  client: ApiCall["client"];
+  method: string;
+  /** Argument holding the method when it is not a literal (`fetch(url, { method })`). */
+  methodNode?: Node;
+  urlNode?: Node;
+  /** The URL is built from more than the forwarded value (base URL, query): host unknown. */
+  baseDropped: boolean;
+}
+
+/** `fetch(url, { method })`, `axios.get(url)`, `api.post(url)` (axios/ky instance), `ky.get(url)`. */
+function httpCall(call: Node): HttpSite | undefined {
+  if (!Node.isCallExpression(call)) return undefined;
+  const callee = call.getExpression();
+  const [urlNode, optsArg] = call.getArguments();
+  if (Node.isIdentifier(callee) && callee.getText() === "fetch") {
+    if (clientOf(callee) !== "fetch") return undefined;
+    const opts = unwrap(optsArg);
+    const m = opts && Node.isObjectLiteralExpression(opts) ? opts.getProperty("method") : undefined;
+    if (!m) return { client: "fetch", method: "GET", urlNode, baseDropped: false };
+    const mv = Node.isPropertyAssignment(m)
+      ? unwrap(m.getInitializer())
+      : Node.isShorthandPropertyAssignment(m)
+        ? m.getNameNode()
+        : undefined;
+    if (mv && Node.isStringLiteral(mv))
+      return { client: "fetch", method: mv.getLiteralValue().toUpperCase(), urlNode, baseDropped: false };
+    return { client: "fetch", method: "UNKNOWN", methodNode: mv, urlNode, baseDropped: false };
+  }
+  if (!Node.isPropertyAccessExpression(callee) || !HTTP_METHODS.has(callee.getName())) return undefined;
+  const client = clientOf(callee.getNameNode());
+  if (client !== "axios" && client !== "ky") return undefined;
+  return { client, method: callee.getName().toUpperCase(), urlNode, baseDropped: false };
+}
+
+type Fn = Node; // function-like declaration or arrow / function expression
+const isFn = (n: Node) =>
+  Node.isFunctionDeclaration(n) ||
+  Node.isMethodDeclaration(n) ||
+  Node.isArrowFunction(n) ||
+  Node.isFunctionExpression(n);
+
+/** The function a call invokes, when it is declared in source: `request(...)`, `httpClient.get(...)`. */
+function calleeFunction(call: Node): Fn | undefined {
+  if (!Node.isCallExpression(call)) return undefined;
+  const e = call.getExpression();
+  const nameNode = Node.isPropertyAccessExpression(e) ? e.getNameNode() : Node.isIdentifier(e) ? e : undefined;
+  let sym = nameNode?.getSymbol();
+  if (sym?.isAlias()) sym = sym.getAliasedSymbol() ?? sym;
+  const decl = sym?.getDeclarations()[0];
+  if (!decl || decl.getSourceFile().isDeclarationFile()) return undefined;
+  if (isFn(decl)) return decl;
+  const init =
+    Node.isVariableDeclaration(decl) || Node.isPropertyAssignment(decl) ? unwrap(decl.getInitializer()) : undefined;
+  return init && isFn(init) ? init : undefined;
+}
+
+/** Index of `fn`'s parameter that `expr` is, or is built from (template part, `a + b`, call argument). */
+function paramSource(expr: Node | undefined, fn: Fn, depth = 0): { index: number; whole: boolean } | undefined {
+  const n = unwrap(expr);
+  if (!n || depth > 3 || !Node.isFunctionLikeDeclaration(fn)) return undefined;
+  if (Node.isIdentifier(n)) {
+    const parent = n.getParent();
+    // `{ method }`: the shorthand's own symbol is the property; the value is the variable it names.
+    const sym = Node.isShorthandPropertyAssignment(parent) ? parent.getValueSymbol() : n.getSymbol();
+    const decl = sym?.getDeclarations()[0];
+    const index = fn.getParameters().findIndex((p) => p === decl);
+    if (index >= 0) return { index, whole: true };
+    // `const url = build(path)` inside the function.
+    if (decl && Node.isVariableDeclaration(decl) && decl.getFirstAncestor((a) => a === fn)) {
+      const r = paramSource(decl.getInitializer(), fn, depth + 1);
+      return r && { index: r.index, whole: false };
+    }
+    return undefined;
+  }
+  // Only a value that starts the path forwards it: `${base}${path}` does, `/api/users/${id}` is an endpoint.
+  const isPathText = (t: string) => t.replace(/^[a-z][a-z0-9+.-]*:\/\/[^/]*/i, "").replace(/\//g, "") !== "";
+  if (Node.isTemplateExpression(n)) {
+    let text = n.getHead().getLiteralText();
+    for (const sp of n.getTemplateSpans()) {
+      const r = paramSource(sp.getExpression(), fn, depth + 1);
+      if (r) return isPathText(text) ? undefined : { index: r.index, whole: false };
+      text += sp.getLiteral().getLiteralText();
+    }
+    return undefined;
+  }
+  if (Node.isBinaryExpression(n)) {
+    const left = unwrap(n.getLeft());
+    const r = paramSource(n.getRight(), fn, depth + 1);
+    if (r && left && Node.isStringLiteral(left) && isPathText(left.getLiteralValue())) return undefined;
+    const l = paramSource(left, fn, depth + 1);
+    return (l ?? r) && { index: (l ?? r)!.index, whole: false };
+  }
+  if (Node.isCallExpression(n))
+    for (const a of n.getArguments()) {
+      const r = paramSource(a, fn, depth + 1);
+      if (r) return { index: r.index, whole: false };
+    }
+  return undefined;
+}
+
+/**
+ * House HTTP wrappers (`httpClient.get(path)` → `request("GET", path)` → `fetch(buildUrl(path))`): a function whose
+ * HTTP call takes its URL from one of its parameters forwards that parameter; the request is reported where the
+ * URL is finally given, with the method from a literal argument or the wrapper. Wrapper-internal calls are dropped.
+ */
+function traceHttpWrappers<T extends { call: Node; file: string }>(
+  direct: (HttpSite & T)[],
+  calls: T[],
+): (HttpSite & T)[] {
+  type Fwd = {
+    client: ApiCall["client"];
+    urlParam: number;
+    methodParam?: number;
+    method: string;
+    baseDropped: boolean;
+  };
+  const forwarders = new Map<ts.Node, Fwd>();
+  const out: (HttpSite & T)[] = [];
+  const settle = (site: HttpSite & T) => {
+    const fn = site.call.getFirstAncestor(isFn);
+    const url = fn && paramSource(site.urlNode, fn);
+    if (!fn || !url) return void out.push(site);
+    const m = site.methodNode ? paramSource(site.methodNode, fn) : undefined;
+    forwarders.set(fn.compilerNode, {
+      client: site.client,
+      urlParam: url.index,
+      methodParam: m?.whole ? m.index : undefined,
+      method: site.method,
+      baseDropped: site.baseDropped || !url.whole,
+    });
+  };
+  direct.forEach(settle);
+  const pending = calls.map((c) => ({ ...c, fn: calleeFunction(c.call) })).filter((c) => c.fn);
+  for (let round = 0, grew = true; grew && round < 5; round++) {
+    grew = false;
+    for (let i = pending.length - 1; i >= 0; i--) {
+      const c = pending[i]!;
+      const fwd = forwarders.get(c.fn!.compilerNode);
+      if (!fwd || !Node.isCallExpression(c.call)) continue;
+      pending.splice(i, 1);
+      const args = c.call.getArguments();
+      const mArg = fwd.methodParam === undefined ? undefined : unwrap(args[fwd.methodParam]);
+      const literal = mArg && Node.isStringLiteral(mArg) ? mArg.getLiteralValue().toUpperCase() : undefined;
+      const before = forwarders.size;
+      settle({
+        ...c,
+        client: fwd.client,
+        method: fwd.methodParam === undefined ? fwd.method : (literal ?? "UNKNOWN"),
+        methodNode: literal ? undefined : mArg,
+        urlNode: args[fwd.urlParam],
+        baseDropped: fwd.baseDropped,
+      });
+      if (forwarders.size > before) grew = true;
+    }
+  }
+  return out;
+}
+
+/**
+ * Normalized path of a URL argument: literals as is; in templates each `${x}` becomes `:x`, and a leading
+ * `${base}` or an absolute origin is dropped (host unknown). Query and hash are removed. Anything else → null.
+ */
+export function urlPattern(arg: Node | undefined): { url: string | null; baseDropped: boolean } {
+  const n = unwrap(arg);
+  let text: string | undefined;
+  let baseDropped = false;
+  if (n && (Node.isStringLiteral(n) || Node.isNoSubstitutionTemplateLiteral(n))) text = n.getLiteralValue();
+  else if (n && Node.isTemplateExpression(n)) {
+    const spans = n.getTemplateSpans();
+    text = n.getHead().getLiteralText();
+    spans.forEach((span, i) => {
+      const e = span.getExpression();
+      if (i === 0 && text === "") baseDropped = true;
+      else {
+        const name = Node.isIdentifier(e) ? e.getText() : Node.isPropertyAccessExpression(e) ? e.getName() : "param";
+        text += `:${name}`;
+      }
+      text += span.getLiteral().getLiteralText();
+    });
+  } else if (n && Node.isIdentifier(n)) {
+    const decl = n.getSymbol()?.getDeclarations()[0];
+    const isConst =
+      decl && Node.isVariableDeclaration(decl) && decl.getVariableStatement()?.getDeclarationKind() === "const";
+    const init = isConst ? decl.getInitializer() : undefined;
+    if (init && (Node.isStringLiteral(init) || Node.isNoSubstitutionTemplateLiteral(init)))
+      text = init.getLiteralValue();
+  }
+  if (text === undefined) return { url: null, baseDropped: false };
+  const origin = /^[a-z][a-z0-9+.-]*:\/\/[^/]*/i.exec(text);
+  if (origin) {
+    text = text.slice(origin[0].length);
+    baseDropped = true;
+  }
+  text = text.split(/[?#]/)[0]!;
+  return { url: text.startsWith("/") ? text : `/${text}`, baseDropped };
 }
 
 const isCancellation = (e: unknown) => e instanceof Error && (e.name === "AbortError" || e.name === "TimeoutError");

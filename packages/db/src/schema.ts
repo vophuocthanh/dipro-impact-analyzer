@@ -1,10 +1,12 @@
 import { index, integer, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
-import type { AnalysisResult } from "@dipro/domain";
+import type { AnalysisResult, ProjectProfile } from "@dipro/domain";
 
 export const projects = pgTable("projects", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull(),
   path: text("path").notNull().unique(),
+  /** M01.2 scan result; null for projects only seen through `analyze --save`. */
+  profile: jsonb("profile").$type<ProjectProfile>(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

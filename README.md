@@ -19,8 +19,20 @@ pnpm cli analyze -p /path/to/project -b develop -H feature/update-auth
 pnpm cli analyze -p /path/to/project -b HEAD
 
 # Options: -f json | -o reports/impact.md | -d <maxDepth> | --no-cache | --save [--keep-source]
-# --save stores the run with source fragments redacted unless --keep-source is given.
+# --save stores the run with source fragments redacted unless --keep-source is given
+# (and the project's .dipro/config.json does not force redactSource).
 pnpm cli diff develop feature/update-auth -p /path/to/project
+
+# Projects (M01)
+pnpm cli project scan /path/to/project        # framework, router, package manager, libraries, modules [--json]
+pnpm cli project add /path/to/project         # scan + register in DATABASE_URL
+pnpm cli project reindex /path/to/project     # cache the HEAD snapshot [-r <ref>] [--full]
+```
+
+Optional `.dipro/config.json` in the analyzed project (validated; an invalid file is reported field by field):
+
+```json
+{ "ignore": ["src/legacy", "**/*.stories.tsx"], "sourceDirs": ["src"], "testDirs": ["e2e"], "redactSource": true }
 ```
 
 ## Layout
@@ -48,11 +60,13 @@ Commits follow Conventional Commits (`feat(engine): …`, `fix(cli): …`); work
 
 1. `git merge-base` + `git diff --name-status -M` (read-only; head revision is extracted with `git archive` into a temp dir, never checked out).
 2. Head tree is loaded with its `tsconfig.json` / `jsconfig.json` (path aliases work). Every identifier is resolved by the TypeChecker through imports, `export *` barrels and aliases to the symbol that declares it, down to class methods and members of exported object literals (`file#authService.login`) → edge `consumer → dependency` with kind (`imports/calls/renders/uses_hook/type_ref/implements/references`) and file:line evidence. The index is cached per commit in `~/.dipro/cache`.
-3. Changed files' base versions are parsed and compared per symbol: added / removed / signature_changed / members_added / body_changed / export_changed.
+3. Changed files' base versions are parsed and compared per symbol: added / removed / signature_changed / members_added / body_changed / export_changed. Each change gets rule-based categories (ui, business_logic, api, state, auth, validation, database, config, dependency, test) with the rule and line that fired; rules read only the changed lines, minus strings and comments.
 4. Multi-source BFS on reverse edges from changed symbols, depth-limited. A body-only change does not travel through type-only edges; a pure shape extension (`members_added`) reaches only code that must conform to the shape (`implements`). A reached Next.js `layout`/`template` or `middleware` pulls in the routes it covers. Import cycles are reported.
+
+HTTP calls (`fetch`, axios / ky and their instances, and house wrappers such as `httpClient.get(path)` → `request(method, path)` → `fetch(...)`) are reported where the URL is written, as `METHOD /path/:param`, and linked to a Next.js `route.ts` handler of the same project (`http` edge, 0.9; 0.6 when the base URL is not literal). Related tests are those the traversal reaches, else those named after a changed file. In a monorepo, workspace packages the project depends on are analyzed from source even when their `exports` point at `dist`.
 
 Confidence: `1.0` = TypeChecker-resolved; `0.8` = literal dynamic `import()`/`require()` (module known, used exports not); `0.7` = import of a name that no longer resolves (removed export). Non-literal dynamic imports, unresolved imports, files > 1 MB and generated files are listed under _Analysis limits_, never guessed.
 
 ## Not yet built (per roadmap)
 
-Web dashboard, NestJS API, API/state mapping (M04.5–6), test mapping, risk engine, AI layer, workspace-package resolution in monorepos.
+Web dashboard, NestJS API, state mapping (M04.6), risk engine, AI layer.

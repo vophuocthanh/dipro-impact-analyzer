@@ -18,7 +18,10 @@ const result = {
 
 const capture = () => {
   const saved: AnalysisResult[] = [];
-  const storage: StoragePort = { saveAnalysis: async (r) => (saved.push(r), "run-1") };
+  const storage: StoragePort = {
+    saveAnalysis: async (r) => (saved.push(r), "run-1"),
+    saveProject: async () => "project-1",
+  };
   return { storage, saved };
 };
 

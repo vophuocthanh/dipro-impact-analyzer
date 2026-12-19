@@ -1,4 +1,4 @@
-import type { AnalysisLimit, SymbolChangeType } from "@dipro/domain";
+import type { AnalysisLimit, ChangeCategory, SymbolChangeType } from "@dipro/domain";
 
 /**
  * Benchmark case: a tiny git repo (base commit -> head commit or working tree) and hand-labelled ground truth.
@@ -20,6 +20,8 @@ export interface BenchCase {
   /** Project folder inside the repo (monorepo). */
   projectDir?: string;
   includeModules?: boolean;
+  /** Committed symlinks (path -> target), e.g. a workspace package linked into node_modules. */
+  symlinks?: Record<string, string>;
   expect: {
     changed: Record<string, SymbolChangeType[]>;
     affected: string[];
@@ -27,6 +29,13 @@ export interface BenchCase {
     routes?: string[];
     cycles?: string[][];
     limits?: Pick<AnalysisLimit, "kind" | "filePath">[];
+    /** Complete set: symbol id or (non-source) file path -> categories. */
+    categories?: Record<string, ChangeCategory[]>;
+    /** Complete set of API calls in the impact zone: `METHOD url @ symbolId[ -> handlerSymbolId]`. */
+    api?: string[];
+    /** Complete set: `testFile via`. */
+    tests?: string[];
+    untested?: string[];
   };
 }
 
@@ -419,6 +428,245 @@ export const CASES: BenchCase[] = [
         { kind: "file-too-large", filePath: "src/data/huge.ts" },
         { kind: "generated-skipped", filePath: "src/api/__generated__/client.ts" },
       ],
+    },
+  },
+  {
+    name: "20-change-classification",
+    covers: "P2.4: UI / validation / API+auth / state / business logic / dependency / config / stylesheet / test / DB",
+    files: {
+      "tsconfig.json": TSCONFIG,
+      "package.json": `{ "name": "shop", "dependencies": { "zod": "3.0.0" } }\n`,
+      ".env.example": `API_URL=\n`,
+      "src/styles.css": `.btn { color: red; }\n`,
+      "prisma/schema.prisma": `model User { id Int @id }\n`,
+      "src/components/Button.tsx": `export function Button() {\n  return <button className="btn">Buy</button>;\n}\n`,
+      "src/lib/schema.ts": `import { z } from "zod";\nexport const userSchema = z.object({\n  name: z.string().min(1),\n});\n`,
+      "src/lib/http.ts": `declare function refreshToken(): Promise<void>;\nexport async function request(url: string) {\n  const res = await fetch(url);\n  return res;\n}\n`,
+      "src/store/cart.ts": `import { useQuery } from "@tanstack/react-query";\nexport function useCart() {\n  return useQuery({ queryKey: ["cart"], queryFn: () => 1 });\n}\n`,
+      "src/lib/price.ts": `export function total(a: number, b: number) {\n  const sum = a + b;\n  return sum;\n}\n`,
+      "src/lib/price.test.ts": `import { total } from "./price";\nconsole.assert(total(1, 2) === 3);\n`,
+    },
+    change: {
+      "package.json": `{ "name": "shop", "dependencies": { "zod": "3.1.0" } }\n`,
+      ".env.example": `API_URL=\nTIMEOUT=\n`,
+      "src/styles.css": `.btn { color: blue; }\n`,
+      "prisma/schema.prisma": `model User { id Int @id\n name String }\n`,
+      "src/components/Button.tsx": `export function Button() {\n  return <button className="btn btn-primary">Buy</button>;\n}\n`,
+      "src/lib/schema.ts": `import { z } from "zod";\nexport const userSchema = z.object({\n  name: z.string().min(3),\n});\n`,
+      // Spec example (M03.2): refresh the token on 401 → Authentication + API request handling.
+      "src/lib/http.ts": `declare function refreshToken(): Promise<void>;\nexport async function request(url: string) {\n  const res = await fetch(url);\n  if (res.status === 401) {\n    await refreshToken();\n  }\n  return res;\n}\n`,
+      "src/store/cart.ts": `import { useQuery } from "@tanstack/react-query";\nexport function useCart() {\n  return useQuery({ queryKey: ["cart", "v2"], queryFn: () => 1 });\n}\n`,
+      "src/lib/price.ts": `export function total(a: number, b: number) {\n  const sum = a + b;\n  if (sum < 0) return 0;\n  return sum;\n}\n`,
+      "src/lib/price.test.ts": `import { total } from "./price";\nconsole.assert(total(1, 2) === 3);\nconsole.assert(total(-5, 1) === 0);\n`,
+    },
+    includeModules: true,
+    expect: {
+      changed: {
+        "src/components/Button.tsx#Button": ["body_changed"],
+        "src/lib/schema.ts#userSchema": ["body_changed"],
+        "src/lib/http.ts#request": ["body_changed"],
+        "src/store/cart.ts#useCart": ["body_changed"],
+        "src/lib/price.ts#total": ["body_changed"],
+        "src/lib/price.test.ts#*": ["body_changed"],
+      },
+      // The changed test module is a seed, not an affected symbol.
+      affected: [],
+      categories: {
+        "src/components/Button.tsx#Button": ["ui"],
+        "src/lib/schema.ts#userSchema": ["validation"],
+        "src/lib/http.ts#request": ["api", "auth"],
+        "src/store/cart.ts#useCart": ["state"],
+        "src/lib/price.ts#total": ["business_logic"],
+        "src/lib/price.test.ts#*": ["test"],
+        "package.json": ["dependency"],
+        ".env.example": ["config"],
+        "src/styles.css": ["ui"],
+        "prisma/schema.prisma": ["database"],
+      },
+    },
+  },
+  {
+    name: "21-api-route-handler",
+    covers: "P2.5: fetch URL templates → pattern; changing a Next.js route handler reaches the screen that calls it",
+    files: {
+      "tsconfig.json": TSCONFIG,
+      "src/app/api/users/route.ts": `export async function GET() { return Response.json([]); }\n`,
+      "src/app/api/users/[id]/route.ts": `export async function GET() { return Response.json({ id: 1 }); }\nexport async function DELETE() { return new Response(null); }\n`,
+      "src/app/api/users/me/route.ts": `export async function GET() { return Response.json({ me: true }); }\n`,
+      "src/services/user.ts": [
+        `const API = "https://stats.example.com";`,
+        `export function getUser(id: string) { return fetch(\`/api/users/\${id}?full=1\`); }`,
+        `export function removeUser(id: string) { return fetch(\`/api/users/\${id}\`, { method: "DELETE" }); }`,
+        `export function me() { return fetch("/api/users/me"); }`,
+        `export function stats() { return fetch(\`\${API}/v1/stats\`); }`,
+        ``,
+      ].join("\n"),
+      "src/app/users/[id]/page.tsx": `import { getUser, stats } from "@/services/user";\nexport default async function Page() { await stats(); await getUser("1"); return <div />; }\n`,
+      "src/app/settings/page.tsx": `import { removeUser } from "@/services/user";\nexport default function Settings() { return <button onClick={() => removeUser("1")} />; }\n`,
+    },
+    change: {
+      "src/app/api/users/[id]/route.ts": `export async function GET() { return Response.json({ id: 1, name: "a" }); }\nexport async function DELETE() { return new Response(null); }\n`,
+    },
+    expect: {
+      changed: { "src/app/api/users/[id]/route.ts#GET": ["body_changed"] },
+      // DELETE and /me callers are not reached; stats() is a different host.
+      affected: ["src/services/user.ts#getUser", "src/app/users/[id]/page.tsx#Page"],
+      routes: ["src/app/api/users/[id]/route.ts", "src/app/users/[id]/page.tsx"],
+      api: ["GET /api/users/:id @ src/services/user.ts#getUser -> src/app/api/users/[id]/route.ts#GET"],
+    },
+  },
+  {
+    name: "22-axios-instance",
+    covers: "P2.5: calls through an axios.create() instance are found and classified as API changes",
+    files: {
+      "tsconfig.json": TSCONFIG,
+      "node_modules/axios/package.json": `{ "name": "axios", "types": "index.d.ts" }\n`,
+      "node_modules/axios/index.d.ts": `export interface AxiosInstance { get(url: string): Promise<unknown>; post(url: string, body?: unknown): Promise<unknown>; }\ndeclare const axios: AxiosInstance & { create(): AxiosInstance };\nexport default axios;\n`,
+      "src/lib/api.ts": `import axios from "axios";\nexport const api = axios.create();\n`,
+      "src/services/posts.ts": `import { api } from "@/lib/api";\nimport axios from "axios";\nexport const fetchPosts = () => api.get("/posts");\nexport const createPost = (p: unknown) => axios.post("/posts", p);\n`,
+      "src/components/Feed.tsx": `import { fetchPosts } from "@/services/posts";\nexport function Feed() { void fetchPosts(); return <ul />; }\n`,
+    },
+    change: {
+      "src/services/posts.ts": `import { api } from "@/lib/api";\nimport axios from "axios";\nexport const fetchPosts = () => api.get("/posts?limit=10");\nexport const createPost = (p: unknown) => axios.post("/posts", p);\n`,
+    },
+    expect: {
+      changed: { "src/services/posts.ts#fetchPosts": ["body_changed"] },
+      affected: ["src/components/Feed.tsx#Feed"],
+      categories: { "src/services/posts.ts#fetchPosts": ["api"] },
+      api: ["GET /posts @ src/services/posts.ts#fetchPosts"],
+    },
+  },
+  {
+    name: "23-related-tests",
+    covers: "P2.6: tests reached through imports, tests matched by name, changed symbols without tests",
+    files: {
+      "tsconfig.json": TSCONFIG,
+      "src/lib/cart.ts": `export function total(xs: number[]) { return xs.reduce((a, b) => a + b, 0); }\n`,
+      "src/lib/cart.test.ts": `import { total } from "./cart";\nconsole.assert(total([1]) === 1);\n`,
+      "src/lib/format.ts": `export function money(n: number) { return "$" + n; }\n`,
+      "src/lib/__tests__/format.test.ts": `console.assert(true);\n`,
+      "src/lib/promo.ts": `export function discount(n: number) { return n * 0.9; }\n`,
+      "e2e/checkout.spec.ts": `console.assert(true);\n`,
+    },
+    change: {
+      "src/lib/cart.ts": `export function total(xs: number[]) { return xs.reduce((a, b) => a + b, 0) || 0; }\n`,
+      "src/lib/format.ts": `export function money(n: number) { return "$" + n.toFixed(2); }\n`,
+      "src/lib/promo.ts": `export function discount(n: number) { return n * 0.8; }\n`,
+    },
+    expect: {
+      changed: {
+        "src/lib/cart.ts#total": ["body_changed"],
+        "src/lib/format.ts#money": ["body_changed"],
+        "src/lib/promo.ts#discount": ["body_changed"],
+      },
+      affected: [],
+      tests: ["src/lib/cart.test.ts import", "src/lib/__tests__/format.test.ts naming"],
+      untested: ["src/lib/promo.ts#discount"],
+    },
+  },
+  {
+    name: "24-workspace-packages",
+    covers: "P2.7: a change in packages/ui (exports point at dist) reaches apps/web; build-only package is a limit",
+    projectDir: "apps/web",
+    files: {
+      "pnpm-workspace.yaml": `packages:\n  - "apps/*"\n  - "packages/*"\n`,
+      "apps/web/package.json": `{ "name": "web", "dependencies": { "@repo/ui": "workspace:*", "@repo/legacy": "workspace:*" } }\n`,
+      "apps/admin/package.json": `{ "name": "admin" }\n`,
+      "apps/admin/src/x.ts": `export const x = 1;\n`,
+      "apps/web/tsconfig.json": TSCONFIG,
+      "apps/web/src/app/page.tsx": `import { Button } from "@repo/ui";\nimport { legacy } from "@repo/legacy";\nexport default function Home() { return <Button label={String(legacy)} />; }\n`,
+      "apps/web/src/app/about/page.tsx": `export default function About() { return <p />; }\n`,
+      "packages/ui/package.json": `{ "name": "@repo/ui", "exports": { ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" } } }\n`,
+      "packages/ui/src/index.ts": `export * from "./button";\n`,
+      "packages/ui/src/button.tsx": `export function Button(p: { label: string }) { return <button>{p.label}</button>; }\n`,
+      "packages/legacy/package.json": `{ "name": "@repo/legacy", "types": "./dist/index.d.ts" }\n`,
+      "packages/legacy/dist/index.d.ts": `export declare const legacy: number;\n`,
+    },
+    symlinks: { "apps/web/node_modules/@repo/legacy": "../../../../packages/legacy" },
+    change: {
+      "packages/ui/src/button.tsx": `export function Button(p: { label: string }) { return <button type="button">{p.label}</button>; }\n`,
+      // Sibling app the project does not depend on: not part of this analysis.
+      "apps/admin/src/x.ts": `export const x = 2;\n`,
+    },
+    expect: {
+      changed: { "../../packages/ui/src/button.tsx#Button": ["body_changed"] },
+      affected: ["src/app/page.tsx#Home"],
+      routes: ["src/app/page.tsx"],
+      limits: [{ kind: "workspace-build-output", filePath: "src/app/page.tsx" }],
+    },
+  },
+  {
+    name: "25-config-ignore",
+    covers: "P2.2: `.dipro/config.json` ignore: the folder is listed as changed but not analyzed",
+    files: {
+      "tsconfig.json": TSCONFIG,
+      ".dipro/config.json": `{ "ignore": ["src/legacy"] }\n`,
+      "src/legacy/old.ts": `export function old() { return 1; }\n`,
+      "src/lib/x.ts": `export function x() { return 1; }\n`,
+      "src/app/page.tsx": `import { old } from "@/legacy/old";\nimport { x } from "@/lib/x";\nexport default function Home() { return <p>{old() + x()}</p>; }\n`,
+    },
+    change: {
+      "src/legacy/old.ts": `export function old() { return 2; }\n`,
+      "src/lib/x.ts": `export function x() { return 2; }\n`,
+    },
+    expect: {
+      changed: { "src/lib/x.ts#x": ["body_changed"] },
+      affected: ["src/app/page.tsx#Home"],
+      routes: ["src/app/page.tsx"],
+    },
+  },
+  {
+    name: "26-house-http-wrapper",
+    covers:
+      "P2.5: httpClient.get(path) → request(method, path) → fetch(buildUrl(path)): endpoint reported at the service",
+    files: {
+      "tsconfig.json": TSCONFIG,
+      "src/lib/http-client.ts": [
+        `declare const API_BASE_URL: string;`,
+        `function buildUrl(path: string, query?: Record<string, string>) {`,
+        `  const url = \`\${API_BASE_URL}\${path}\`;`,
+        `  return query ? \`\${url}?\${new URLSearchParams(query)}\` : url;`,
+        `}`,
+        `async function request<T>(method: string, path: string, options: { query?: Record<string, string>; body?: unknown } = {}): Promise<T> {`,
+        `  const response = await fetch(buildUrl(path, options.query), { method, body: JSON.stringify(options.body) });`,
+        `  return (await response.json()) as T;`,
+        `}`,
+        `export const httpClient = {`,
+        `  get: <T>(path: string, query?: Record<string, string>) => request<T>("GET", path, { query }),`,
+        `  post: <T>(path: string, body?: unknown) => request<T>("POST", path, { body }),`,
+        `  delete: <T>(path: string) => request<T>("DELETE", path),`,
+        `};`,
+        ``,
+      ].join("\n"),
+      "src/features/journal/api.ts": [
+        `import { httpClient } from "@/lib/http-client";`,
+        `export const journalApi = {`,
+        `  today: () => httpClient.get<string>("/journal/today"),`,
+        `  create: (body: unknown) => httpClient.post<string>("/journal", body),`,
+        `  remove: (id: string) => httpClient.delete<void>(\`/journal/\${id}\`),`,
+        `};`,
+        ``,
+      ].join("\n"),
+      "src/features/journal/DeleteButton.tsx": `import { journalApi } from "./api";\nexport function DeleteButton() { return <button onClick={() => journalApi.remove("1")} />; }\n`,
+      "src/features/journal/Today.tsx": `import { journalApi } from "./api";\nexport function Today() { void journalApi.today(); return <p />; }\n`,
+    },
+    change: {
+      "src/features/journal/api.ts": [
+        `import { httpClient } from "@/lib/http-client";`,
+        `export const journalApi = {`,
+        `  today: () => httpClient.get<string>("/journal/today"),`,
+        `  create: (body: unknown) => httpClient.post<string>("/journal", body),`,
+        `  remove: (id: string) => httpClient.delete<void>(\`/journal/entries/\${id}\`),`,
+        `};`,
+        ``,
+      ].join("\n"),
+    },
+    expect: {
+      // Only the URL text changed: same type, so a body change of the member (P1.3 member symbols).
+      changed: { "src/features/journal/api.ts#journalApi.remove": ["body_changed"] },
+      affected: ["src/features/journal/DeleteButton.tsx#DeleteButton"],
+      categories: { "src/features/journal/api.ts#journalApi.remove": ["api"] },
+      api: ["DELETE /journal/entries/:id @ src/features/journal/api.ts#journalApi.remove"],
     },
   },
 ];

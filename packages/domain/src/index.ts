@@ -6,6 +6,21 @@ export interface ChangedFile {
   path: string;
   oldPath?: string;
   status: FileChangeStatus;
+  /** Set for files without symbols (styles, package.json, lockfiles, env, config). */
+  categories?: Classification[];
+}
+
+/** M03.2 technical purpose of a change. Assigned by deterministic rules; one change can have several. */
+export type ChangeCategory =
+  "ui" | "business_logic" | "api" | "state" | "auth" | "validation" | "database" | "config" | "dependency" | "test";
+
+export interface Classification {
+  category: ChangeCategory;
+  confidence: number;
+  /** Rule that fired, e.g. `validation:zod-call`. */
+  rule: string;
+  /** Line (head revision, or base for removals) that triggered the rule. No source text: see ADR-004. */
+  line?: number;
 }
 
 /** `method`/`property` = members of a class or of an exported object literal (`file#svc.login`). `module` = file-level code. */
@@ -52,6 +67,7 @@ export interface ChangedSymbol {
   changes: SymbolChangeType[];
   before?: { startLine: number; endLine: number; signature?: string };
   after?: { startLine: number; endLine: number; signature?: string };
+  categories?: Classification[];
 }
 
 /**
@@ -59,9 +75,11 @@ export interface ChangedSymbol {
  * uses_hook: call to a hook · type_ref: type position only (no runtime dependency) · references: other value reads
  * implements: type position the consumer must conform to (`const x: T = {...}`, `satisfies T`, `implements T`, return type).
  */
-export type DependencyKind = "imports" | "calls" | "renders" | "uses_hook" | "type_ref" | "implements" | "references";
+export type DependencyKind =
+  "imports" | "calls" | "renders" | "uses_hook" | "type_ref" | "implements" | "references" | "http";
 
-export type ExtractionMethod = "typechecker" | "module-fallback" | "dynamic-import" | "broken-import";
+/** url-match: HTTP call whose literal URL matches a route handler in the same repo (convention, not types). */
+export type ExtractionMethod = "typechecker" | "module-fallback" | "dynamic-import" | "broken-import" | "url-match";
 
 export interface SourceEvidence {
   filePath: string;
@@ -106,9 +124,45 @@ export interface AffectedRoute extends Route {
   viaLayout?: string;
 }
 
+/** M04.5 an HTTP request found in source. */
+export interface ApiCall {
+  /** Symbol whose code makes the request. */
+  symbolId: string;
+  filePath: string;
+  line: number;
+  /** GET / POST / ... ; `UNKNOWN` when not a literal. */
+  method: string;
+  /** Normalized path pattern (`/api/users/:id`), or null when the URL is not a literal/template. */
+  url: string | null;
+  /** The template started with an expression (base URL) that was dropped: the host is not known. */
+  baseDropped: boolean;
+  client: "fetch" | "axios" | "ky";
+  /** Route handler in this repo the URL matches (`app/api/users/[id]/route.ts#GET`). */
+  handlerSymbolId?: string;
+}
+
+export type TestKind = "unit" | "integration" | "e2e";
+
+/** M04.7 a test file related to the change. */
+export interface RelatedTest {
+  filePath: string;
+  kind: TestKind;
+  /** import: the test reaches a changed symbol through the graph; naming: `x.ts` ↔ `x.test.ts` only. */
+  via: "import" | "naming";
+  /** Changed symbols this test covers. */
+  covers: string[];
+}
+
 /** Something static analysis could not prove. Listed in the report so nothing is missed silently. */
 export interface AnalysisLimit {
-  kind: "unresolved-import" | "dynamic-import" | "file-too-large" | "generated-skipped" | "parse-error" | "config";
+  kind:
+    | "unresolved-import"
+    | "dynamic-import"
+    | "file-too-large"
+    | "generated-skipped"
+    | "parse-error"
+    | "config"
+    | "workspace-build-output";
   filePath: string;
   line?: number;
   detail: string;
@@ -145,7 +199,41 @@ export interface AnalysisResult {
   affectedRoutes: AffectedRoute[];
   /** Runtime import cycles between files (type-only references excluded). */
   cycles: string[][];
+  /** HTTP requests made by changed or affected symbols. */
+  apiCalls: ApiCall[];
+  relatedTests: RelatedTest[];
+  /** Changed (non-test) symbols that no related test reaches. */
+  untestedSymbols: string[];
   limits: AnalysisLimit[];
   stats: AnalysisStats;
   createdAt: string;
+}
+
+/** M01.2 what the scanner found in a project. Facts only, read from package.json / lockfiles / folders. */
+export interface ProjectProfile {
+  name: string;
+  path: string;
+  language: "typescript" | "javascript";
+  /** e.g. `{ name: "next", version: "16.0.1" }`; version is the installed one when known, else the declared range. */
+  frameworks: { name: string; version: string }[];
+  packageManager: "pnpm" | "yarn" | "npm" | "bun" | "unknown";
+  router: "next-app" | "next-pages" | "next-app+pages" | "react-router" | "none";
+  aliases: string[];
+  testFrameworks: string[];
+  stateLibraries: string[];
+  httpClients: string[];
+  validationLibraries: string[];
+  /** Feature folders (`src/features/*`, `src/modules/*`). */
+  modules: string[];
+  /** Workspace packages of the surrounding monorepo, with source dirs when found. */
+  workspacePackages: { name: string; dir: string }[];
+  configFile: string | null;
+}
+
+/** `.dipro/config.json` in the analyzed project (M01.4). Paths are project-relative globs. */
+export interface DiproConfig {
+  ignore: string[];
+  sourceDirs: string[];
+  testDirs: string[];
+  redactSource: boolean;
 }

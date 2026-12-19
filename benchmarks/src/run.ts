@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { analyze } from "@dipro/analysis-engine";
@@ -7,7 +7,17 @@ import type { AnalysisResult } from "@dipro/domain";
 import { CASES, type BenchCase } from "./cases.ts";
 
 /** Plan §5.3, synthetic fixtures. */
-const THRESHOLDS = { changed: { p: 0.98, r: 0.98 }, impact: { p: 0.95, r: 0.95 }, routes: { p: 0.95, r: 0.95 } };
+const THRESHOLDS = {
+  changed: { p: 0.98, r: 0.98 },
+  impact: { p: 0.95, r: 0.95 },
+  routes: { p: 0.95, r: 0.95 },
+  // Phase 2: scored only in cases that label them.
+  categories: { p: 0.9, r: 0.9 },
+  api: { p: 0.95, r: 0.95 },
+  tests: { p: 0.95, r: 0.95 },
+};
+type Metric = keyof typeof THRESHOLDS;
+const METRICS = Object.keys(THRESHOLDS) as Metric[];
 
 type Counts = { tp: number; fp: number; fn: number };
 const score = (expected: string[], actual: string[]): Counts & { missing: string[]; extra: string[] } => {
@@ -37,6 +47,10 @@ function buildRepo(c: BenchCase): string {
   git("config", "user.email", "bench@dipro");
   git("config", "user.name", "bench");
   write(c.files);
+  for (const [p, target] of Object.entries(c.symlinks ?? {})) {
+    mkdirSync(dirname(join(repo, p)), { recursive: true });
+    symlinkSync(target, join(repo, p));
+  }
   git("add", "-A");
   git("commit", "-qm", "base");
   if (!c.local) git("checkout", "-qb", "head");
@@ -49,15 +63,8 @@ function buildRepo(c: BenchCase): string {
   return repo;
 }
 
-interface CaseResult {
-  name: string;
-  ms: number;
-  changed: ReturnType<typeof score>;
-  impact: ReturnType<typeof score>;
-  routes: ReturnType<typeof score>;
-  checks: string[];
-  error?: string;
-}
+type Scored = ReturnType<typeof score>;
+type CaseResult = { name: string; ms: number; checks: string[]; error?: string } & Record<Metric, Scored>;
 
 async function runCase(c: BenchCase): Promise<CaseResult> {
   const repo = buildRepo(c);
@@ -90,19 +97,35 @@ async function runCase(c: BenchCase): Promise<CaseResult> {
         c.expect.routes ?? [],
         r.affectedRoutes.map((x) => x.filePath),
       ),
+      categories: c.expect.categories
+        ? score(
+            Object.entries(c.expect.categories).flatMap(([k, cs]) => cs.map((x) => `${k}: ${x}`)),
+            [
+              ...r.changedSymbols.flatMap((s) => (s.categories ?? []).map((x) => `${s.symbolId}: ${x.category}`)),
+              ...r.changedFiles.flatMap((f) => (f.categories ?? []).map((x) => `${f.path}: ${x.category}`)),
+            ],
+          )
+        : score([], []),
+      api: c.expect.api
+        ? score(
+            c.expect.api,
+            r.apiCalls.map(
+              (a) => `${a.method} ${a.url} @ ${a.symbolId}${a.handlerSymbolId ? ` -> ${a.handlerSymbolId}` : ""}`,
+            ),
+          )
+        : score([], []),
+      tests: c.expect.tests
+        ? score(
+            [...c.expect.tests, ...(c.expect.untested ?? []).map((u) => `untested ${u}`)],
+            [...r.relatedTests.map((t) => `${t.filePath} ${t.via}`), ...r.untestedSymbols.map((u) => `untested ${u}`)],
+          )
+        : score([], []),
       checks,
     };
   } catch (e) {
     const empty = score([], []);
-    return {
-      name: c.name,
-      ms: Date.now() - started,
-      changed: empty,
-      impact: empty,
-      routes: empty,
-      checks: [],
-      error: String(e),
-    };
+    const metrics = Object.fromEntries(METRICS.map((m) => [m, empty])) as Record<Metric, Scored>;
+    return { name: c.name, ms: Date.now() - started, ...metrics, checks: [], error: String(e) };
   } finally {
     rmSync(repo, { recursive: true, force: true });
   }
@@ -112,37 +135,38 @@ const only = process.argv[2];
 const results: CaseResult[] = [];
 for (const c of CASES.filter((x) => !only || x.name.includes(only))) results.push(await runCase(c));
 
-const total = (k: "changed" | "impact" | "routes") =>
+const total = (k: Metric) =>
   results.reduce((acc, r) => ({ tp: acc.tp + r[k].tp, fp: acc.fp + r[k].fp, fn: acc.fn + r[k].fn }), {
     tp: 0,
     fp: 0,
     fn: 0,
   });
 const f = (n: number) => n.toFixed(3);
+const cell = (c: { p: number; r: number }) => `${f(c.p)} / ${f(c.r)}`;
 
-const lines: string[] = ["| Case | ms | changed P/R | impact P/R | routes P/R | notes |", "|---|---|---|---|---|---|"];
+const lines: string[] = [
+  `| Case | ms | ${METRICS.map((m) => `${m} P/R`).join(" | ")} | notes |`,
+  `|---|---|${METRICS.map(() => "---").join("|")}|---|`,
+];
 for (const r of results) {
   const notes = [
     r.error && `ERROR ${r.error}`,
-    ...(["changed", "impact", "routes"] as const).flatMap((k) => [
+    ...METRICS.flatMap((k) => [
       r[k].missing.length ? `${k} missing: ${r[k].missing.join(", ")}` : "",
       r[k].extra.length ? `${k} extra: ${r[k].extra.join(", ")}` : "",
     ]),
     ...r.checks,
   ].filter(Boolean);
-  const cell = (k: "changed" | "impact" | "routes") => `${f(pr(r[k]).p)} / ${f(pr(r[k]).r)}`;
-  lines.push(
-    `| ${r.name} | ${r.ms} | ${cell("changed")} | ${cell("impact")} | ${cell("routes")} | ${notes.join("<br>")} |`,
-  );
+  lines.push(`| ${r.name} | ${r.ms} | ${METRICS.map((m) => cell(pr(r[m]))).join(" | ")} | ${notes.join("<br>")} |`);
 }
-const totals = { changed: pr(total("changed")), impact: pr(total("impact")), routes: pr(total("routes")) };
+const totals = Object.fromEntries(METRICS.map((m) => [m, pr(total(m))])) as Record<Metric, { p: number; r: number }>;
 lines.push(
-  `| **TOTAL** | ${results.reduce((a, r) => a + r.ms, 0)} | ${f(totals.changed.p)} / ${f(totals.changed.r)} | ${f(totals.impact.p)} / ${f(totals.impact.r)} | ${f(totals.routes.p)} / ${f(totals.routes.r)} | |`,
+  `| **TOTAL** | ${results.reduce((a, r) => a + r.ms, 0)} | ${METRICS.map((m) => cell(totals[m])).join(" | ")} | |`,
 );
 
 const failures = [
   ...results.filter((r) => r.error || r.checks.length).map((r) => `${r.name}: ${r.error ?? r.checks.join("; ")}`),
-  ...(Object.keys(THRESHOLDS) as (keyof typeof THRESHOLDS)[]).flatMap((k) =>
+  ...METRICS.flatMap((k) =>
     totals[k].p < THRESHOLDS[k].p || totals[k].r < THRESHOLDS[k].r
       ? [`${k}: P ${f(totals[k].p)} / R ${f(totals[k].r)} below ${THRESHOLDS[k].p} / ${THRESHOLDS[k].r}`]
       : [],
