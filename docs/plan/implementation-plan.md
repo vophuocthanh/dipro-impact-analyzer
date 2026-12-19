@@ -7,7 +7,25 @@
 
 ---
 
+## 0. Tiến độ (cập nhật 2026-12-19)
+
+Ký hiệu: ✅ xong · 🟡 xong một phần (lý do ghi ở phase) · ⬜ chưa làm. Mỗi task trong §4 mang cùng ký hiệu.
+
+| Phase                     | Trạng thái | Branch                                   | Ghi chú                                                       |
+| ------------------------- | ---------- | ---------------------------------------- | ------------------------------------------------------------- |
+| P0 Nền tảng               | ✅         | (commit đầu)                             | Branch chính là `dev`, không phải `develop`                   |
+| P1 Accuracy core          | ✅         | `feature/phase-1-accuracy`               |                                                               |
+| P2 Project/Classification | ✅         | `feature/phase-2-project-classification` | P2.2 🟡: chưa có `entryPoints` trong config                   |
+| P3 Backend API            | ✅         | `feature/phase-3-api`                    | P3.6 🟡: snapshot ở cache đĩa, chưa có bảng `changed_symbols` |
+| P4 Dashboard V1           | ✅         | `feature/phase-4-dashboard`              |                                                               |
+| Gate V1                   | ✅ Đạt     | `feature/gate-v1-pilot`                  | Còn chờ dev xác nhận nhãn trong `benchmarks/pilot/sheets/`    |
+| P5 State/Test/Risk        | ✅         | `feature/phase-5-state-test-risk`        | Chưa push                                                     |
+| P6 AI layer               | ⬜         |                                          | Việc tiếp theo                                                |
+| P7 Team platform          | ⬜         |                                          | Lên kế hoạch sau Gate V2                                      |
+
 ## 1. Hiện trạng so với plan gốc
+
+> Bảng dưới là hiện trạng **lúc lập plan**, giữ để đối chiếu. Tiến độ hiện tại xem §0.
 
 Đã có (CLI `dipro-impact analyze | diff`, 4 package: `domain`, `analysis-engine`, `db`, `cli`):
 
@@ -171,13 +189,13 @@ Quy ước task: `Pn.k`, gồm package, mô tả, **AC** (acceptance criteria). 
 
 ### Phase 0 — Nền tảng & quyết định (2–3 ngày) — ✅ Hoàn thành 2026-12-19
 
-| Task | Mô tả                                                                                                                                                          | AC                                                 |
-| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
-| P0.1 | ADR-001…006 cho D1–D6 và các quyết định đã có (monorepo, modular monolith, engine độc lập, TypeChecker) trong `docs/adr/`                                      | Mỗi ADR có Context/Options/Decision/Consequences   |
-| P0.2 | Tooling: ESLint (flat) + Prettier, `.nvmrc`, `erasableSyntaxOnly`, rule cấm import ngược layer (`domain` không import gì, `analysis-engine` không import `db`) | `pnpm lint` fail khi vi phạm boundary              |
-| P0.3 | GitHub Actions: install → lint → typecheck → test → bench (Node 22 & 26)                                                                                       | CI xanh trên `main`                                |
-| P0.4 | `StoragePort` trong application layer; `db` implement. Bỏ lưu `signature` khi bật `redactSource`                                                               | Test: redact bật thì JSON lưu không chứa signature |
-| P0.5 | Commit đầu tiên + quy ước Conventional Commits, branch `develop`                                                                                               |                                                    |
+| Task    | Mô tả                                                                                                                                                          | AC                                                 |
+| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| ✅ P0.1 | ADR-001…006 cho D1–D6 và các quyết định đã có (monorepo, modular monolith, engine độc lập, TypeChecker) trong `docs/adr/`                                      | Mỗi ADR có Context/Options/Decision/Consequences   |
+| ✅ P0.2 | Tooling: ESLint (flat) + Prettier, `.nvmrc`, `erasableSyntaxOnly`, rule cấm import ngược layer (`domain` không import gì, `analysis-engine` không import `db`) | `pnpm lint` fail khi vi phạm boundary              |
+| ✅ P0.3 | GitHub Actions: install → lint → typecheck → test → bench (Node 22 & 26)                                                                                       | CI xanh trên `main`                                |
+| ✅ P0.4 | `StoragePort` trong application layer; `db` implement. Bỏ lưu `signature` khi bật `redactSource`                                                               | Test: redact bật thì JSON lưu không chứa signature |
+| ✅ P0.5 | Commit đầu tiên + quy ước Conventional Commits, branch `develop`                                                                                               |                                                    |
 
 ### Phase 1 — Độ chính xác của Analysis Core (2 tuần) ⭐ quan trọng nhất — ✅ Hoàn thành 2026-12-19 (branch `feature/phase-1-accuracy`)
 
@@ -195,21 +213,21 @@ Quy ước task: `Pn.k`, gồm package, mô tả, **AC** (acceptance criteria). 
 - Workspace package trong monorepo (`@repo/ui`) chưa resolve, để Phase 2.
 - RSS > 2 GB khi giữ nhiều Project trong một process; CLI chạy một lần nên chưa ảnh hưởng.
 
-| Task  | Mô tả                                                                                                                                                                                               | AC                                                                 |
-| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| P1.1  | **Benchmark harness** `benchmarks/`: mỗi case = script dựng repo git (base→head) + `expected.json` (changedSymbols, edges bắt buộc, affected set, unknown). Runner tính precision/recall, xuất bảng | `pnpm bench` in P/R từng case + tổng; CI fail nếu dưới ngưỡng §5.3 |
-| P1.2  | 12 case đầu (§5.1)                                                                                                                                                                                  | Tất cả có expected đã review tay                                   |
-| P1.3  | **Member-level symbols**: class methods, object-literal exports (`file#svc.login`); resolve property access tới member                                                                              | Case "sửa `logout` không báo ảnh hưởng consumer chỉ dùng `login`"  |
-| P1.4  | **Edge kinds** `imports/calls/renders/uses_hook/type_ref` từ ngữ cảnh AST; luật: thay đổi chỉ body → không lan qua `type_ref`                                                                       | Case body-only vs signature change                                 |
-| P1.5  | `jsconfig.json`, `baseUrl`, JS project không có config                                                                                                                                              | Case Next.js JS + `@/`                                             |
-| P1.6  | Dynamic import/`require` với string literal → resolve, confidence 0.8; không literal → finding `unknown`                                                                                            | Case dynamic import                                                |
-| P1.7  | Cycle detection (Tarjan SCC) báo trong report; traversal không lặp                                                                                                                                  | Case cycle                                                         |
-| P1.8  | Deleted/renamed file: consumer còn import path cũ → finding "broken import" (confidence 1)                                                                                                          | Case xóa file                                                      |
-| P1.9  | `export default memo(X)` / `forwardRef` / overloads / `export { a as b }`                                                                                                                           | Case tương ứng                                                     |
-| P1.10 | Next.js: `middleware.ts`/`proxy.ts` (ảnh hưởng mọi route khớp `matcher`), `route.ts` là API route, `generateMetadata`                                                                               | Case layout & middleware                                           |
-| P1.11 | **Index cache theo snapshot** `(commit, configHash, lockfileHash, analyzerVersion)` → blob nén trên đĩa `~/.dipro/cache`                                                                            | Lần 2 cùng head ≤ 20% thời gian lần 1                              |
-| P1.12 | Timing theo stage (9.8) + số file/symbol/edge + RAM peak trong `stats`                                                                                                                              | Có trong JSON report                                               |
-| P1.13 | Giới hạn an toàn: file > 1MB bỏ qua (ghi limit), timeout toàn phân tích, bỏ `*.min.js`/generated                                                                                                    | Case file lớn không crash                                          |
+| Task     | Mô tả                                                                                                                                                                                               | AC                                                                 |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| ✅ P1.1  | **Benchmark harness** `benchmarks/`: mỗi case = script dựng repo git (base→head) + `expected.json` (changedSymbols, edges bắt buộc, affected set, unknown). Runner tính precision/recall, xuất bảng | `pnpm bench` in P/R từng case + tổng; CI fail nếu dưới ngưỡng §5.3 |
+| ✅ P1.2  | 12 case đầu (§5.1)                                                                                                                                                                                  | Tất cả có expected đã review tay                                   |
+| ✅ P1.3  | **Member-level symbols**: class methods, object-literal exports (`file#svc.login`); resolve property access tới member                                                                              | Case "sửa `logout` không báo ảnh hưởng consumer chỉ dùng `login`"  |
+| ✅ P1.4  | **Edge kinds** `imports/calls/renders/uses_hook/type_ref` từ ngữ cảnh AST; luật: thay đổi chỉ body → không lan qua `type_ref`                                                                       | Case body-only vs signature change                                 |
+| ✅ P1.5  | `jsconfig.json`, `baseUrl`, JS project không có config                                                                                                                                              | Case Next.js JS + `@/`                                             |
+| ✅ P1.6  | Dynamic import/`require` với string literal → resolve, confidence 0.8; không literal → finding `unknown`                                                                                            | Case dynamic import                                                |
+| ✅ P1.7  | Cycle detection (Tarjan SCC) báo trong report; traversal không lặp                                                                                                                                  | Case cycle                                                         |
+| ✅ P1.8  | Deleted/renamed file: consumer còn import path cũ → finding "broken import" (confidence 1)                                                                                                          | Case xóa file                                                      |
+| ✅ P1.9  | `export default memo(X)` / `forwardRef` / overloads / `export { a as b }`                                                                                                                           | Case tương ứng                                                     |
+| ✅ P1.10 | Next.js: `middleware.ts`/`proxy.ts` (ảnh hưởng mọi route khớp `matcher`), `route.ts` là API route, `generateMetadata`                                                                               | Case layout & middleware                                           |
+| ✅ P1.11 | **Index cache theo snapshot** `(commit, configHash, lockfileHash, analyzerVersion)` → blob nén trên đĩa `~/.dipro/cache`                                                                            | Lần 2 cùng head ≤ 20% thời gian lần 1                              |
+| ✅ P1.12 | Timing theo stage (9.8) + số file/symbol/edge + RAM peak trong `stats`                                                                                                                              | Có trong JSON report                                               |
+| ✅ P1.13 | Giới hạn an toàn: file > 1MB bỏ qua (ghi limit), timeout toàn phân tích, bỏ `*.min.js`/generated                                                                                                    | Case file lớn không crash                                          |
 
 **Exit P1 = Milestone M2–M4 của plan:** benchmark đạt §5.3 và chạy được trên 1 repo thật cỡ ≥ 1.000 file (đo baseline hiệu năng).
 
@@ -236,28 +254,28 @@ Quy ước task: `Pn.k`, gồm package, mô tả, **AC** (acceptance criteria). 
 - Related tests không liên kết e2e qua URL (`page.goto('/login')` → route); hiện chỉ dựa trên import và tên file.
 - Workspace package dùng tsconfig của app, nên alias riêng bên trong package (ví dụ `@/` của `packages/ui`) chưa được resolve.
 
-| Task | Mô tả                                                                                                                                                                                                                                                                                                   | AC                                              |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| P2.1 | M01.1/M01.2: `dipro-impact project add <path>` → detect framework+version, package manager, router, aliases, test framework                                                                                                                                                                             | Output giống ví dụ M01.2 trên repo thật         |
-| P2.2 | M01.4: `.dipro/config.json` trong repo đích (ignore, sourceDirs, testDirs, extra entry points, `redactSource`) validate bằng Zod                                                                                                                                                                        | Config sai thì báo lỗi rõ ràng                  |
-| P2.3 | M01.5: `project reindex [--full]` (V1 = rebuild snapshot)                                                                                                                                                                                                                                               |                                                 |
-| P2.4 | M03.2 Change classification bằng **rule** (có confidence): UI (chỉ JSX/className), Validation (zod/yup/RHF), API (call tới http client), State (createSlice/useSelector/Zustand), Config (env, `*.config.*`), Dependency (package.json/lockfile), Test, Auth (token/session/jwt theo identifier + path) | Mỗi rule có fixture; nhãn hiển thị trong report |
-| P2.5 | M04.5 API mapping cơ bản: phát hiện call `axios/fetch/ky` + method + URL (literal/template → pattern `/api/users/:id`), gom về symbol service; map tới `app/api/**/route.ts` cùng repo                                                                                                                  | Case "đổi service → màn hình gọi API đó"        |
-| P2.6 | M04.7 tối thiểu: tìm test file liên quan (`*.test                                                                                                                                                                                                                                                       | spec.*`, `**tests**`) qua graph import          | Report có mục "Related tests" (V1 chỉ liệt kê) |
-| P2.7 | Workspace package resolution cho monorepo đích (pnpm/yarn workspaces)                                                                                                                                                                                                                                   | Case monorepo                                   |
+| Task    | Mô tả                                                                                                                                                                                                                                                                                                   | AC                                              |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| ✅ P2.1 | M01.1/M01.2: `dipro-impact project add <path>` → detect framework+version, package manager, router, aliases, test framework                                                                                                                                                                             | Output giống ví dụ M01.2 trên repo thật         |
+| 🟡 P2.2 | M01.4: `.dipro/config.json` trong repo đích (ignore, sourceDirs, testDirs, extra entry points, `redactSource`) validate bằng Zod                                                                                                                                                                        | Config sai thì báo lỗi rõ ràng                  |
+| ✅ P2.3 | M01.5: `project reindex [--full]` (V1 = rebuild snapshot)                                                                                                                                                                                                                                               |                                                 |
+| ✅ P2.4 | M03.2 Change classification bằng **rule** (có confidence): UI (chỉ JSX/className), Validation (zod/yup/RHF), API (call tới http client), State (createSlice/useSelector/Zustand), Config (env, `*.config.*`), Dependency (package.json/lockfile), Test, Auth (token/session/jwt theo identifier + path) | Mỗi rule có fixture; nhãn hiển thị trong report |
+| ✅ P2.5 | M04.5 API mapping cơ bản: phát hiện call `axios/fetch/ky` + method + URL (literal/template → pattern `/api/users/:id`), gom về symbol service; map tới `app/api/**/route.ts` cùng repo                                                                                                                  | Case "đổi service → màn hình gọi API đó"        |
+| ✅ P2.6 | M04.7 tối thiểu: tìm test file liên quan (`*.test                                                                                                                                                                                                                                                       | spec.*`, `**tests**`) qua graph import          | Report có mục "Related tests" (V1 chỉ liệt kê) |
+| ✅ P2.7 | Workspace package resolution cho monorepo đích (pnpm/yarn workspaces)                                                                                                                                                                                                                                   | Case monorepo                                   |
 
-### Phase 3 — Backend API & Persistence (2 tuần)
+### Phase 3 — Backend API & Persistence (2 tuần) — ✅ Hoàn thành 2026-12-19
 
-| Task | Mô tả                                                                                                                                                                                              | AC                                    |
-| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| P3.1 | `packages/application`: use cases `RegisterProject`, `StartAnalysis`, `GetAnalysis`, `GetGraph(center, depth, kinds, limit)`; ports `StoragePort`, `GitPort`, `AnalyzerPort`, `JobRunnerPort`      | Unit test use case với fake port      |
-| P3.2 | `packages/contracts`: Zod schema request/response dùng chung API + Web                                                                                                                             | Không có type trùng lặp               |
-| P3.3 | `apps/api` NestJS + Fastify + **SWC**; controller mỏng; bind `127.0.0.1`, CORS strict, **local token**                                                                                             | DI chạy được, có e2e test             |
-| P3.4 | Job runner in-process: concurrency 1–2, cancel (AbortSignal xuyên pipeline), status lưu DB, restart thì `interrupted`                                                                              | Test lifecycle + cancel               |
-| P3.5 | SSE `/analyses/:id/events`                                                                                                                                                                         | Web nhận progress theo stage          |
-| P3.6 | DB: `index_snapshots` (blob), `changed_symbols`, `impact_findings` (+fingerprint), `finding_feedback`; migration bằng drizzle-kit **generate + migrate** (không dùng `push` sau khi đã có dữ liệu) | Migration test trên DB trống          |
-| P3.7 | API theo bảng mục 7 của plan (`/api/v1/...`), graph query có giới hạn                                                                                                                              | Không endpoint nào trả > `limit` node |
-| P3.8 | Security: repository root allowlist, realpath, chặn symlink escape, validate ref (`-` prefix)                                                                                                      | Test path traversal                   |
+| Task    | Mô tả                                                                                                                                                                                              | AC                                    |
+| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| ✅ P3.1 | `packages/application`: use cases `RegisterProject`, `StartAnalysis`, `GetAnalysis`, `GetGraph(center, depth, kinds, limit)`; ports `StoragePort`, `GitPort`, `AnalyzerPort`, `JobRunnerPort`      | Unit test use case với fake port      |
+| ✅ P3.2 | `packages/contracts`: Zod schema request/response dùng chung API + Web                                                                                                                             | Không có type trùng lặp               |
+| ✅ P3.3 | `apps/api` NestJS + Fastify + **SWC**; controller mỏng; bind `127.0.0.1`, CORS strict, **local token**                                                                                             | DI chạy được, có e2e test             |
+| ✅ P3.4 | Job runner in-process: concurrency 1–2, cancel (AbortSignal xuyên pipeline), status lưu DB, restart thì `interrupted`                                                                              | Test lifecycle + cancel               |
+| ✅ P3.5 | SSE `/analyses/:id/events`                                                                                                                                                                         | Web nhận progress theo stage          |
+| 🟡 P3.6 | DB: `index_snapshots` (blob), `changed_symbols`, `impact_findings` (+fingerprint), `finding_feedback`; migration bằng drizzle-kit **generate + migrate** (không dùng `push` sau khi đã có dữ liệu) | Migration test trên DB trống          |
+| ✅ P3.7 | API theo bảng mục 7 của plan (`/api/v1/...`), graph query có giới hạn                                                                                                                              | Không endpoint nào trả > `limit` node |
+| ✅ P3.8 | Security: repository root allowlist, realpath, chặn symlink escape, validate ref (`-` prefix)                                                                                                      | Test path traversal                   |
 
 **Trạng thái Phase 3 (2026-12-19): xong**, branch `feature/phase-3-api`. Điểm lệch so với bảng trên ghi ở [ADR-008](../adr/ADR-008-api-runtime-and-persistence.md):
 snapshot ở cache đĩa thay vì bảng blob; `changed_symbols`/`finding_feedback` hoãn; node API nằm dưới `/projects/:id/nodes/...`.
@@ -271,18 +289,18 @@ snapshot ở cache đĩa thay vì bảng blob; `changed_symbols`/`finding_feedba
 - OpenAPI 3.1 sinh từ schema Zod của `packages/contracts`, Swagger UI ở `/api/docs` (chạy offline). Test đối chiếu tài liệu với route thật và validate theo chuẩn.
 - Nhiều người cùng lúc ([ADR-009](../adr/ADR-009-concurrent-analyses.md)): concurrency 2, gộp yêu cầu trùng, hàng đợi tối đa 20 (503 + `Retry-After`), `queuePosition`. 6 yêu cầu đồng thời trên 3 repo thật: 40,8 s → 22,7 s.
 
-### Phase 4 — Dashboard V1 (2 tuần)
+### Phase 4 — Dashboard V1 (2 tuần) — ✅ Hoàn thành 2026-12-19
 
-| Task | Mô tả                                                                                                                                       | AC                                     |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
-| P4.1 | `apps/web` Next.js + Tailwind + shadcn/ui + TanStack Query; feature folders                                                                 |                                        |
-| P4.2 | Projects list/detail (M11.1 rút gọn)                                                                                                        |                                        |
-| P4.3 | New analysis: chọn base/target branch hoặc local → start → progress SSE → cancel                                                            | E2E Playwright luồng chính             |
-| P4.4 | **Analysis Overview** (M11.2): summary, changed files/symbols, phân loại, affected routes                                                   |                                        |
-| P4.5 | **Impact Explorer** (M11.4): bảng theo route → component → symbol, lọc direct/indirect/unknown, mở path + evidence, snippet tải lazy từ Git | Mỗi finding có link `file:line`        |
-| P4.6 | **Dependency Explorer** (M05.4–M05.6) bằng React Flow: graph quanh 1 node, depth 1–3, highlight impact, path giữa 2 node; giới hạn 300 node | Không lag với 300 node                 |
-| P4.7 | Diff viewer (M02.4) bằng react-diff-view                                                                                                    |                                        |
-| P4.8 | Feedback trên finding (M07.5 dạng tối thiểu: Correct / Not relevant / False positive)                                                       | Feedback giữ qua các run (fingerprint) |
+| Task    | Mô tả                                                                                                                                       | AC                                     |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| ✅ P4.1 | `apps/web` Next.js + Tailwind + shadcn/ui + TanStack Query; feature folders                                                                 |                                        |
+| ✅ P4.2 | Projects list/detail (M11.1 rút gọn)                                                                                                        |                                        |
+| ✅ P4.3 | New analysis: chọn base/target branch hoặc local → start → progress SSE → cancel                                                            | E2E Playwright luồng chính             |
+| ✅ P4.4 | **Analysis Overview** (M11.2): summary, changed files/symbols, phân loại, affected routes                                                   |                                        |
+| ✅ P4.5 | **Impact Explorer** (M11.4): bảng theo route → component → symbol, lọc direct/indirect/unknown, mở path + evidence, snippet tải lazy từ Git | Mỗi finding có link `file:line`        |
+| ✅ P4.6 | **Dependency Explorer** (M05.4–M05.6) bằng React Flow: graph quanh 1 node, depth 1–3, highlight impact, path giữa 2 node; giới hạn 300 node | Không lag với 300 node                 |
+| ✅ P4.7 | Diff viewer (M02.4) bằng react-diff-view                                                                                                    |                                        |
+| ✅ P4.8 | Feedback trên finding (M07.5 dạng tối thiểu: Correct / Not relevant / False positive)                                                       | Feedback giữ qua các run (fingerprint) |
 
 **Trạng thái Phase 4 (2026-12-19): xong**, branch `feature/phase-4-dashboard`. Quyết định ở [ADR-010](../adr/ADR-010-dashboard.md).
 
@@ -295,7 +313,7 @@ snapshot ở cache đĩa thay vì bảng blob; `changed_symbols`/`finding_feedba
 - P4.8: feedback Đúng / Không quan trọng / Báo sai, lưu theo fingerprint và giữ qua các lần phân tích (có test).
 - E2E Playwright cho luồng chính chạy trong CI. Đã thử trên repo english: kiểm tra giao diện qua ảnh chụp ở 1440px và 390px.
 
-### ⛳ Gate V1 — Pilot nội bộ (1 tuần)
+### ⛳ Gate V1 — Pilot nội bộ (1 tuần) — ✅ Đạt 2026-12-19 (chờ dev xác nhận nhãn)
 
 - Chạy trên **20–30 PR thật** của 1–2 dự án (D5). Dev làm PR gán nhãn "thực sự bị ảnh hưởng" làm ground truth.
 - Đo §5.3 + thời gian + feedback.
@@ -309,16 +327,16 @@ snapshot ở cache đĩa thay vì bảng blob; `changed_symbols`/`finding_feedba
 - **Còn chờ:** nhãn hiện do Claude gán, có oracle `findReferences` độc lập hỗ trợ. Cần dev xác nhận các mục trong `benchmarks/pilot/sheets/` thì Gate mới chính thức (plan yêu cầu người viết PR gán nhãn).
 - Chưa đo: repo ~5.000 file (§5.3 ≤ 2 phút, ≤ 2 GB). RSS 3,2 GB trong pilot là của một process chạy cả tool hai lần lẫn oracle, không phải của một lần phân tích (~1,6 GB).
 
-### Phase 5 — V2: State, Test, Risk (3 tuần)
+### Phase 5 — V2: State, Test, Risk (3 tuần) — ✅ Hoàn thành 2026-12-19
 
-| Task | Mô tả                                                                                                                                                                     | AC                                                                         |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| P5.1 | M04.6 State: Redux Toolkit (slice, actions, `useSelector` path), Zustand store, Context provider/consumer, TanStack Query key + invalidate                                | Case "đổi slice" (từ §5.1)                                                 |
-| P5.2 | M06.4/M06.5 API & State impact (cấp slice; cấp field best-effort, confidence < 1)                                                                                         |                                                                            |
-| P5.3 | M09.1/M09.2 test detection + test impact mapping (unit/component/e2e theo framework)                                                                                      | Không bao giờ kết luận "chưa có test", chỉ "không tìm thấy test liên quan" |
-| P5.4 | M07 Risk Engine rule-based: rule có ID, điều kiện, weight, evidence bắt buộc; weight cấu hình trong `.dipro/config.json`; score = Σ wᵢ·fᵢ, **ghi rõ không phải xác suất** | Mỗi risk có lý do + evidence                                               |
-| P5.5 | M10.2 Review hotspots (từ risk + change classification)                                                                                                                   |                                                                            |
-| P5.6 | Risk Center (M11.5)                                                                                                                                                       |                                                                            |
+| Task    | Mô tả                                                                                                                                                                     | AC                                                                         |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| ✅ P5.1 | M04.6 State: Redux Toolkit (slice, actions, `useSelector` path), Zustand store, Context provider/consumer, TanStack Query key + invalidate                                | Case "đổi slice" (từ §5.1)                                                 |
+| ✅ P5.2 | M06.4/M06.5 API & State impact (cấp slice; cấp field best-effort, confidence < 1)                                                                                         |                                                                            |
+| ✅ P5.3 | M09.1/M09.2 test detection + test impact mapping (unit/component/e2e theo framework)                                                                                      | Không bao giờ kết luận "chưa có test", chỉ "không tìm thấy test liên quan" |
+| ✅ P5.4 | M07 Risk Engine rule-based: rule có ID, điều kiện, weight, evidence bắt buộc; weight cấu hình trong `.dipro/config.json`; score = Σ wᵢ·fᵢ, **ghi rõ không phải xác suất** | Mỗi risk có lý do + evidence                                               |
+| ✅ P5.5 | M10.2 Review hotspots (từ risk + change classification)                                                                                                                   |                                                                            |
+| ✅ P5.6 | Risk Center (M11.5)                                                                                                                                                       |                                                                            |
 
 **Chạy lại Gate V1 sau Phase 5 (2026-12-19): vẫn ĐẠT.** 747 mục, recall 100%, precision 99,9%, 0 crash.
 
@@ -331,17 +349,17 @@ snapshot ở cache đĩa thay vì bảng blob; `changed_symbols`/`finding_feedba
 - Chưa có feedback cho risk (M07.5).
 - Chưa có luật cho các nhóm Concurrency, Performance, Error handling.
 
-### Phase 6 — V2: AI layer (2,5 tuần)
+### Phase 6 — V2: AI layer (2,5 tuần) — ⬜ Chưa làm
 
-| Task | Mô tả                                                                                                                                                                            | AC                                         |
-| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| P6.1 | `ai-engine`: `AIProvider.generateStructured` + `ClaudeProvider`; model cấu hình được; timeout/retry/rate limit; token budget                                                     | Hệ thống chạy đầy đủ khi tắt AI            |
-| P6.2 | Context builder: chỉ gửi changed symbols + paths + snippet đã lọc; **chặn `.env`, secrets (regex + entropy)**; tôn trọng `redactSource` (không gửi source nếu khách chưa đồng ý) | Test: file `.env` không bao giờ vào prompt |
-| P6.3 | Validator: Zod + **mọi evidence ID / file / line phải tồn tại trong input**, nếu sai thì reject                                                                                  | Test hallucinated evidence bị loại         |
-| P6.4 | Pipelines: Change summary + logic change explanation (M03.4/M03.5), Regression test scenarios (M09.4), Review checklist (M10.5), comment draft (M10.6, chỉ hiển thị, không post) | Output mang nhãn "AI-inferred"             |
-| P6.5 | Cache theo `(model, promptVersion, inputHash)`                                                                                                                                   | Chạy lại không tốn token                   |
-| P6.6 | Test Planner (M11.6) + export                                                                                                                                                    |                                            |
-| P6.7 | Eval AI: bộ 20 case, đo tỉ lệ claim không evidence, đánh giá test scenario bởi QA                                                                                                | Ngưỡng §5.3                                |
+| Task    | Mô tả                                                                                                                                                                            | AC                                         |
+| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| ⬜ P6.1 | `ai-engine`: `AIProvider.generateStructured` + `ClaudeProvider`; model cấu hình được; timeout/retry/rate limit; token budget                                                     | Hệ thống chạy đầy đủ khi tắt AI            |
+| ⬜ P6.2 | Context builder: chỉ gửi changed symbols + paths + snippet đã lọc; **chặn `.env`, secrets (regex + entropy)**; tôn trọng `redactSource` (không gửi source nếu khách chưa đồng ý) | Test: file `.env` không bao giờ vào prompt |
+| ⬜ P6.3 | Validator: Zod + **mọi evidence ID / file / line phải tồn tại trong input**, nếu sai thì reject                                                                                  | Test hallucinated evidence bị loại         |
+| ⬜ P6.4 | Pipelines: Change summary + logic change explanation (M03.4/M03.5), Regression test scenarios (M09.4), Review checklist (M10.5), comment draft (M10.6, chỉ hiển thị, không post) | Output mang nhãn "AI-inferred"             |
+| ⬜ P6.5 | Cache theo `(model, promptVersion, inputHash)`                                                                                                                                   | Chạy lại không tốn token                   |
+| ⬜ P6.6 | Test Planner (M11.6) + export                                                                                                                                                    |                                            |
+| ⬜ P6.7 | Eval AI: bộ 20 case, đo tỉ lệ claim không evidence, đánh giá test scenario bởi QA                                                                                                | Ngưỡng §5.3                                |
 
 ### Phase 7 — V3: Team platform (≥ 4 tuần, lên kế hoạch chi tiết sau Gate V2)
 
