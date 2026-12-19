@@ -29,7 +29,7 @@ import type {
 } from "@dipro/domain";
 
 /** Bump whenever extraction output changes: invalidates cached indexes. */
-export const ANALYZER_VERSION = "0.5.1";
+export const ANALYZER_VERSION = "0.5.3";
 export const IGNORED_DIRS = ["node_modules", "dist", "build", ".next", "out", "coverage", ".turbo", ".vercel"];
 const SOURCE_GLOB = "**/*.{ts,tsx,js,jsx,mts,cts,mjs,cjs}";
 const GENERATED = /(\.min\.(js|mjs|cjs)$|\.generated\.|\.gen\.(ts|js)$|(^|\/)__generated__\/|(^|\/)generated\/)/;
@@ -69,12 +69,38 @@ const printer = ts.createPrinter({ removeComments: true });
  * Text of a node with layout removed: whitespace, comments, semicolons and trailing commas. Reformatting a file
  * (or editing a comment) must not read as a code change.
  */
-const canon = (node: Node) =>
-  norm(
-    sameQuotes(
-      printer.printNode(ts.EmitHint.Unspecified, node.compilerNode, node.getSourceFile().compilerNode),
-    ).replace(/,(\s*[)\]}>])/g, "$1"),
-  );
+const printed = (node: Node) =>
+  printer.printNode(ts.EmitHint.Unspecified, node.compilerNode, node.getSourceFile().compilerNode);
+/** What is hashed: see `tokensOf`. */
+const canon = (node: Node) => tokensOf(printed(node));
+/** Readable one-line text for a declaration shown as a signature (types, interfaces, enums). */
+const display = (node: Node) => norm(sameQuotes(printed(node)).replace(/,(\s*[)\]}>])/g, "$1"));
+const tokenScanner = ts.createScanner(ts.ScriptTarget.Latest, true);
+const CLOSERS = new Set([")", "]", "}", ">"]);
+/**
+ * The code as a token sequence: layout between tokens (the printer keeps a chain's line breaks) never counts,
+ * string literals compare by value, and a trailing comma is dropped.
+ */
+function tokensOf(text: string): string {
+  tokenScanner.setText(text);
+  const out: string[] = [];
+  const templates: number[] = []; // open-brace depth inside each `${` of an open template literal
+  const K = ts.SyntaxKind;
+  for (let t = tokenScanner.scan(); t !== K.EndOfFileToken; t = tokenScanner.scan()) {
+    if (t === K.TemplateHead) templates.push(0);
+    else if (t === K.OpenBraceToken && templates.length) templates[templates.length - 1]!++;
+    else if (t === K.CloseBraceToken && templates.length) {
+      if (templates.at(-1) === 0) {
+        t = tokenScanner.reScanTemplateToken(false);
+        if (t === K.TemplateTail) templates.pop();
+      } else templates[templates.length - 1]!--;
+    }
+    const tok = t === K.StringLiteral ? JSON.stringify(tokenScanner.getTokenValue()) : tokenScanner.getTokenText();
+    if (CLOSERS.has(tok) && out.at(-1) === ",") out.pop();
+    out.push(tok);
+  }
+  return out.join(" ");
+}
 const scanner = ts.createScanner(ts.ScriptTarget.Latest, false);
 /** `'a'` and `"a"` are the same string: rewrite every string literal by its value. */
 function sameQuotes(text: string): string {
@@ -211,7 +237,7 @@ export function extractSymbols(sf: SourceFile, relPath: string, owners?: Map<ts.
         ...stmt.getHeritageClauses().map((h) => norm(h.getText())),
         ...stmt.getMembers().flatMap((m) => shapeEntries(m)),
       ];
-      add(stmt, stmt.getName(), "interface", stmt.isExported(), canon(stmt), undefined, shape);
+      add(stmt, stmt.getName(), "interface", stmt.isExported(), display(stmt), undefined, shape);
     } else if (Node.isTypeAliasDeclaration(stmt)) {
       const typeNode = stmt.getTypeNode();
       const shape =
@@ -221,9 +247,9 @@ export function extractSymbols(sf: SourceFile, relPath: string, owners?: Map<ts.
               ...typeNode.getMembers().flatMap((m) => shapeEntries(m)),
             ]
           : undefined;
-      add(stmt, stmt.getName(), "type", stmt.isExported(), canon(stmt), undefined, shape);
+      add(stmt, stmt.getName(), "type", stmt.isExported(), display(stmt), undefined, shape);
     } else if (Node.isEnumDeclaration(stmt)) {
-      add(stmt, stmt.getName(), "enum", stmt.isExported(), canon(stmt));
+      add(stmt, stmt.getName(), "enum", stmt.isExported(), display(stmt));
     } else if (Node.isVariableStatement(stmt)) {
       for (const decl of stmt.getDeclarations()) {
         const nameNode = decl.getNameNode();
@@ -314,10 +340,14 @@ function shapeEntries(m: Node, prefix = ""): string[] {
 function headerOf(node: Node, body: Node | undefined): string {
   const text = node.getText();
   const header = body ? text.slice(0, body.getStart() - node.getStart()) : text;
-  return sameQuotes(norm(header.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, "")))
-    .replace(/[;,](\s*[)\]}>])/g, "$1")
-    .replace(/\s+/g, " ")
-    .trim();
+  return (
+    sameQuotes(norm(header.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, "")))
+      .replace(/[;,](\s*[)\]}>])/g, "$1")
+      // Space next to brackets and separators is layout: a formatter wrapping parameters over lines changes nothing.
+      .replace(/\s*([()[\]{}<>,;:])\s*/g, "$1")
+      .replace(/\s+/g, " ")
+      .trim()
+  );
 }
 
 let scratch: Project | undefined;

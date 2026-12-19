@@ -387,6 +387,27 @@ GitHub App (PR → phân tích tự động, comment báo cáo khi được bậ
 | ⬜ P7.6 | Team, đăng nhập, phân quyền (Developer/Tester/Reviewer/Admin), Team Report                                                                                                  | Thay token đơn                                                                            |
 | ✅ P7.7 | Đóng gói CLI: package npm `@dipro/impact-cli` (bundle `@dipro/*` bằng esbuild), phát hành `.tgz` qua GitHub Releases khi push tag `cli-v*` (ADR-015)                        | Cài từ `.tgz` ngoài monorepo, `ci` cho kết quả giống bản source; CI kiểm tra mỗi lần push |
 
+**Chạy thử CI thật (2026-12-19, repo english, PR định dạng lại code):** CI chạy đúng từ đầu đến cuối (job summary, comment trên PR). Phát hiện một lỗi báo thừa: định dạng lại code (tham số xuống dòng có dấu phẩy cuối, chuỗi `.then().catch()` xuống dòng) bị coi là đổi chữ ký và thân hàm → kéo theo 72 route. Đã sửa: chữ ký bỏ khoảng trắng quanh dấu ngoặc/phân cách, thân hàm so theo chuỗi token; thêm case 40; CLI 0.7.1. Kết quả trên commit thật của repo english không đổi (186/114/72).
+
+#### Để sau: thêm repo bằng link GitHub, đăng nhập GitHub (ghi chú 2026-12-19, chưa làm)
+
+Hiện chỉ thêm được repo có sẵn trên máy (đường dẫn local). Thêm repo bằng link GitHub chỉ có ý nghĩa khi tool chạy trên **server dùng chung**; lúc mỗi dev tự chạy trên máy thì dev tự `git clone` là đủ. Gom vào P7.4–P7.6.
+
+- **Đăng nhập bằng GitHub App, không dùng OAuth App.** OAuth App scope `repo` cho quyền đọc **và ghi** mọi repo private của người dùng. GitHub App chỉ được quyền trên repo đã cài App, chỉ cần `Contents: read` (thêm `Pull requests: write` nếu comment), token cài đặt hết hạn sau 1 giờ, và có sẵn webhook PR cho P7.4.
+- **Luồng:**
+  1. Người dùng đăng nhập bằng GitHub.
+  2. Người dùng dán link repo; server gọi GitHub API kiểm tra người đó có quyền đọc repo, không có thì từ chối.
+  3. Worker clone repo bằng token của App, chỉ đọc, `git fetch` lại trước mỗi lần phân tích (cần đủ lịch sử để tìm merge-base).
+  4. Ai xem được kết quả của repo nào theo đúng quyền GitHub của người đó.
+- **Giữ cả hai chế độ:** link GitHub khi chạy trên server, đường dẫn local khi chạy trên máy.
+- **Cần quyết trước khi làm:**
+  - Server đặt ở đâu: code khách hàng sẽ nằm trên server, trái với ADR-004 hiện tại ("dự án khách hàng chỉ dùng Postgres local"). Server phải nằm trong hạ tầng công ty; cần ADR mới quy định repo nào được đưa lên.
+  - Có ai dùng chung không: nếu chỉ vài dev, chạy trên máy cộng với CI (đã chạy được với repo GitHub, không cần đăng nhập) là đủ.
+  - Cần URL công khai cho callback đăng nhập và webhook.
+  - GitLab: nếu team dùng GitLab thì cần một luồng tương tự (OAuth application của GitLab).
+- **Ước lượng:** 2–3 tuần (đăng nhập, thêm repo bằng link, worker clone, phân quyền theo repo).
+- **Điều kiện bắt đầu:** dùng thử CI và dashboard trên repo thật trước; làm khi team cần một dashboard dùng chung.
+
 ---
 
 ## 5. Benchmark & chỉ số nghiệm thu

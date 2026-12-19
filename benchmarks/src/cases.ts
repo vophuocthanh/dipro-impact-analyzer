@@ -1075,4 +1075,40 @@ export const CASES: BenchCase[] = [
       state: [],
     },
   },
+  {
+    name: "40-wrapped-signature-is-not-a-change",
+    covers:
+      "CI trial: a formatter wrapping parameters and a call chain over lines (trailing comma, no semicolons, JSDoc dropped) is not a change",
+    files: {
+      "tsconfig.json": TSCONFIG,
+      "src/hooks/use-session.ts": [
+        `import { useEffect } from "react";`,
+        `/** Tracks study time. */`,
+        `export function useSession(kind: string, ref?: string, enabled = true): void {`,
+        `  useEffect(() => { if (!enabled) return; void Promise.resolve(kind).then(String).catch(() => ref); }, [kind, ref, enabled]);`,
+        `}`,
+        ``,
+      ].join("\n"),
+      "src/components/Lesson.tsx": `import { useSession } from "@/hooks/use-session";\nexport function Lesson() { useSession("lesson"); return <p />; }\n`,
+    },
+    change: {
+      "src/hooks/use-session.ts": [
+        `import { useEffect } from 'react'`,
+        `export function useSession(`,
+        `  kind: string,`,
+        `  ref?: string,`,
+        `  enabled = true,`,
+        `): void {`,
+        `  useEffect(() => {`,
+        `    if (!enabled) return`,
+        `    void Promise.resolve(kind)`,
+        `      .then(String)`,
+        `      .catch(() => ref)`,
+        `  }, [kind, ref, enabled])`,
+        `}`,
+        ``,
+      ].join("\n"),
+    },
+    expect: { changed: {}, affected: [] },
+  },
 ];
