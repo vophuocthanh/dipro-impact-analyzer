@@ -13,7 +13,7 @@
     "typecheck": "turbo typecheck",
     "test": "turbo test",
     "cli": "pnpm --filter @dipro/cli start",
-    "db:local": "docker compose up -d postgres",
+    "db:local": "if docker compose version >/dev/null 2>&1; then docker compose up -d postgres; else docker-compose up -d postgres; fi",
     "bench": "pnpm --filter @dipro/benchmarks bench",
     "oracle": "pnpm --filter @dipro/benchmarks oracle",
     "db:generate": "pnpm --filter @dipro/db generate",
