@@ -4,3 +4,4 @@ packages:
   - benchmarks
 allowBuilds:
   esbuild: true
+  "@swc/core": true

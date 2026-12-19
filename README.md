@@ -9,8 +9,8 @@ Git diff → symbol-level changes → dependency graph (TypeChecker) → reverse
 nvm use                       # Node 26 (.nvmrc); >= 22.18 works
 pnpm install
 cp .env.example .env          # DATABASE_URL, only needed for --save
-pnpm db:local                 # local Postgres in Docker (required for client projects, ADR-004)
-pnpm db:push                  # create tables
+pnpm db:local                 # local Postgres in Docker on 127.0.0.1:5433 (required for client projects, ADR-004)
+pnpm db:migrate               # apply migrations (the API also does this at startup)
 
 # Branch comparison (merge-base of develop..feature)
 pnpm cli analyze -p /path/to/project -b develop -H feature/update-auth
@@ -29,6 +29,18 @@ pnpm cli project add /path/to/project         # scan + register in DATABASE_URL
 pnpm cli project reindex /path/to/project     # cache the HEAD snapshot [-r <ref>] [--full]
 ```
 
+## API (Phase 3)
+
+```bash
+pnpm --filter @dipro/api dev   # build with SWC, serve http://127.0.0.1:4000/api/v1
+```
+
+- Every request needs `Authorization: Bearer <token>`; the token is `DIPRO_TOKEN` or the generated `~/.dipro/api-token`.
+- Projects can only be registered under `DIPRO_ALLOWED_ROOTS` (comma-separated, default: home directory).
+- CORS allows only `DIPRO_WEB_ORIGIN` (default `http://localhost:3000`).
+- Main routes: `POST /projects {path}`, `POST /projects/:id/analyses {base, head?}` → 202, `GET /analyses/:id/events` (SSE, `?token=`), `/changes`, `/impacts?offset&limit`, `/tests`, `/result`, `/report` (Markdown), `GET /projects/:id/graph?center&depth&limit≤500`, `/projects/:id/nodes/:nodeId[/dependencies|/consumers|/paths?to=]`.
+- Request schemas: `packages/contracts`. API e2e tests need a disposable Postgres: `DIPRO_TEST_DATABASE_URL=postgres://... pnpm test`.
+
 Optional `.dipro/config.json` in the analyzed project (validated; an invalid file is reported field by field):
 
 ```json
@@ -41,7 +53,10 @@ Optional `.dipro/config.json` in the analyzed project (validated; an invalid fil
 | -------------------------- | ------------------------------------------------------------------------------------------ |
 | `packages/domain`          | Framework-free types (CodeSymbol, DependencyEdge, ImpactFinding, AnalysisResult)           |
 | `packages/analysis-engine` | Git adapter, ts-morph indexer, symbol diff, route detection, impact BFS, Markdown report   |
-| `packages/db`              | Drizzle + Postgres: `projects`, `analysis_runs`                                            |
+| `packages/application`     | Use cases + ports (StoragePort, AnalyzerPort, RepositoryPort, JobRunnerPort), job runner   |
+| `packages/contracts`       | Zod request schemas + response types of `/api/v1`, shared by API and dashboard             |
+| `packages/db`              | Drizzle + Postgres: `projects`, `analysis_runs`, `impact_findings`; migrations             |
+| `apps/api`                 | NestJS + Fastify + SWC; engine in a worker thread; SSE progress                            |
 | `apps/cli`                 | `dipro-impact analyze / diff`                                                              |
 | `benchmarks`               | Hand-labelled fixture cases (`pnpm bench`, fails below plan §5.3) and the real-repo oracle |
 
@@ -69,4 +84,4 @@ Confidence: `1.0` = TypeChecker-resolved; `0.8` = literal dynamic `import()`/`re
 
 ## Not yet built (per roadmap)
 
-Web dashboard, NestJS API, state mapping (M04.6), risk engine, AI layer.
+Web dashboard, state mapping (M04.6), risk engine, AI layer.

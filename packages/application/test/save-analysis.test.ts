@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AnalysisResult } from "@dipro/domain";
-import { saveAnalysis, type StoragePort } from "../src/index.ts";
+import { saveAnalysis } from "../src/index.ts";
+import { memoryStorage } from "./fakes.ts";
 
 const result = {
   changedSymbols: [
@@ -16,14 +17,7 @@ const result = {
   ],
 } as unknown as AnalysisResult;
 
-const capture = () => {
-  const saved: AnalysisResult[] = [];
-  const storage: StoragePort = {
-    saveAnalysis: async (r) => (saved.push(r), "run-1"),
-    saveProject: async () => "project-1",
-  };
-  return { storage, saved };
-};
+const capture = () => memoryStorage();
 
 describe("saveAnalysis", () => {
   it("redacts source fragments by default", async () => {

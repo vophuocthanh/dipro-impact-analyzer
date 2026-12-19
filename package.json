@@ -13,10 +13,11 @@
     "typecheck": "turbo typecheck",
     "test": "turbo test",
     "cli": "pnpm --filter @dipro/cli start",
-    "db:push": "pnpm --filter @dipro/db push",
     "db:local": "docker compose up -d postgres",
     "bench": "pnpm --filter @dipro/benchmarks bench",
-    "oracle": "pnpm --filter @dipro/benchmarks oracle"
+    "oracle": "pnpm --filter @dipro/benchmarks oracle",
+    "db:generate": "pnpm --filter @dipro/db generate",
+    "db:migrate": "pnpm --filter @dipro/db migrate"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

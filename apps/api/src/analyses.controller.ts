@@ -1,0 +1,104 @@
+import { Controller, Get, HttpCode, Inject, Param, Post, Query, Res } from "@nestjs/common";
+import type { FastifyReply } from "fastify";
+import { toMarkdown } from "@dipro/analysis-engine";
+import type { AnalysisEvents, Services } from "@dipro/application";
+import { API_PREFIX, ImpactsQuery } from "@dipro/contracts";
+import type { AnalysisEvent, AnalysisStatus } from "@dipro/domain";
+import type { ApiConfig } from "./config.ts";
+import { parse } from "./http.ts";
+import { CONFIG, EVENTS, SERVICES } from "./tokens.ts";
+
+const FINAL = new Set<AnalysisStatus>(["completed", "failed", "cancelled", "interrupted"]);
+
+/** M03 / M06 routes and the SSE progress stream (P3.5). */
+@Controller(`${API_PREFIX}/analyses`)
+export class AnalysesController {
+  constructor(
+    @Inject(SERVICES) private readonly svc: Services,
+    @Inject(EVENTS) private readonly events: AnalysisEvents,
+    @Inject(CONFIG) private readonly config: ApiConfig,
+  ) {}
+
+  @Get(":id")
+  get(@Param("id") id: string) {
+    return this.svc.getAnalysis(id);
+  }
+
+  @Get(":id/status")
+  async status(@Param("id") id: string) {
+    const { status, stage, error } = await this.svc.getAnalysis(id);
+    return { status, stage, error };
+  }
+
+  @Post(":id/cancel")
+  @HttpCode(202)
+  async cancel(@Param("id") id: string) {
+    await this.svc.cancelAnalysis(id);
+    return { cancelled: true };
+  }
+
+  @Get(":id/result")
+  result(@Param("id") id: string) {
+    return this.svc.getResult(id);
+  }
+
+  @Get(":id/report")
+  async report(@Param("id") id: string, @Res() reply: FastifyReply) {
+    const md = toMarkdown(await this.svc.getResult(id));
+    return reply.type("text/markdown; charset=utf-8").send(md);
+  }
+
+  @Get(":id/changes")
+  changes(@Param("id") id: string) {
+    return this.svc.getChanges(id);
+  }
+
+  @Get(":id/impacts")
+  impacts(@Param("id") id: string, @Query() q: unknown) {
+    return this.svc.getImpacts(id, parse(ImpactsQuery, q));
+  }
+
+  @Get(":id/tests")
+  tests(@Param("id") id: string) {
+    return this.svc.getTests(id);
+  }
+
+  /** Server-Sent Events: the current status first, then stage/status events until the run ends. */
+  @Get(":id/events")
+  async stream(@Param("id") id: string, @Res() reply: FastifyReply) {
+    const buffered: AnalysisEvent[] = [];
+    let write: ((e: AnalysisEvent) => void) | null = null;
+    // Subscribe before reading the status, so nothing between the two is lost.
+    const unsubscribe = this.events.subscribe(id, (e) => (write ? write(e) : buffered.push(e)));
+    let run;
+    try {
+      run = await this.svc.getAnalysis(id);
+    } catch (e) {
+      unsubscribe();
+      throw e;
+    }
+    reply.hijack(); // raw stream: CORS headers set by hooks are bypassed, so add them here
+    const res = reply.raw;
+    res.writeHead(200, {
+      "content-type": "text/event-stream",
+      "cache-control": "no-cache",
+      connection: "keep-alive",
+      "access-control-allow-origin": this.config.webOrigin,
+    });
+    const heartbeat = setInterval(() => res.write(": ping\n\n"), 15_000);
+    const close = () => {
+      clearInterval(heartbeat);
+      unsubscribe();
+      res.end();
+    };
+    write = (e) => {
+      res.write(`event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`);
+      if (e.type === "status" && FINAL.has(e.status)) close();
+    };
+    res.on("close", () => (clearInterval(heartbeat), unsubscribe()));
+    write({ type: "status", status: run.status, error: run.error });
+    if (FINAL.has(run.status)) return;
+    if (run.stage) write({ type: "stage", stage: run.stage });
+    for (const e of buffered.splice(0)) write(e);
+  }
+}
