@@ -1,7 +1,13 @@
-export { analyze, type AnalyzeInput } from "./pipeline.ts";
+export { analyze, reindex, type AnalyzeInput } from "./pipeline.ts";
 export { toMarkdown } from "./report/markdown.ts";
 export { GitRepository } from "./git/git.ts";
 export { ANALYZER_VERSION, buildIndex, extractSymbols, extractSymbolsFromText } from "./code-intelligence/indexer.ts";
 export { diffSymbols } from "./code-intelligence/symbol-diff.ts";
 export { detectRoutes } from "./code-intelligence/routes.ts";
 export { traceImpact, affectedRoutes, findCycles } from "./impact/traverse.ts";
+export { classifySymbol, classifyFile, isTestFile } from "./classify/classify.ts";
+export { linkApiCalls } from "./impact/api.ts";
+export { relatedTests } from "./impact/tests.ts";
+export { scanProject, formatProfile } from "./project/scan.ts";
+export { loadConfig, ConfigError, CONFIG_FILE } from "./project/config.ts";
+export { findWorkspacePackages, usedWorkspacePackages } from "./project/workspace.ts";

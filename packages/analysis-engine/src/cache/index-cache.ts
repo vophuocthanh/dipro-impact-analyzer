@@ -7,11 +7,11 @@ import { ANALYZER_VERSION, type CodeIndex } from "../code-intelligence/indexer.t
 
 /**
  * Index snapshots keyed by commit. A commit fixes every tracked file (sources, tsconfig, lockfile), so
- * (analyzer version, commit, project subfolder, options) identifies the index without hashing configs.
+ * (analyzer version, commit, project subfolder, options, .dipro config) identifies the index without hashing configs.
  * shortcut: no eviction and no working-tree caching; add LRU size cap / status-hash keys when needed.
  */
-export function cacheKey(commit: string, prefix: string, maxFileBytes: number): string {
-  return createHash("sha1").update([ANALYZER_VERSION, commit, prefix, maxFileBytes].join("\0")).digest("hex");
+export function cacheKey(commit: string, prefix: string, maxFileBytes: number, config: string): string {
+  return createHash("sha1").update([ANALYZER_VERSION, commit, prefix, maxFileBytes, config].join("\0")).digest("hex");
 }
 
 type Serialized = Omit<CodeIndex, "symbols"> & { symbols: CodeSymbol[] };

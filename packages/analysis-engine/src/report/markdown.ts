@@ -1,4 +1,4 @@
-import type { AnalysisLimit, AnalysisResult, ImpactFinding } from "@dipro/domain";
+import type { AnalysisLimit, AnalysisResult, Classification, ImpactFinding } from "@dipro/domain";
 
 const name = (id: string) => {
   const file = id.slice(0, id.lastIndexOf("#"));
@@ -7,6 +7,8 @@ const name = (id: string) => {
 };
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 const MAX_LIMITS = 40;
+const cats = (c?: Classification[]) =>
+  c?.length ? c.map((x) => `${x.category.replace("_", " ")} ${pct(x.confidence)}`).join(", ") : "";
 
 export function toMarkdown(r: AnalysisResult): string {
   const out: string[] = [];
@@ -40,17 +42,20 @@ export function toMarkdown(r: AnalysisResult): string {
   );
 
   out.push(`## 1. Changed files`, "");
-  for (const f of r.changedFiles) out.push(`- **${f.status}** \`${f.path}\`${f.oldPath ? ` ← \`${f.oldPath}\`` : ""}`);
+  for (const f of r.changedFiles)
+    out.push(
+      `- **${f.status}** \`${f.path}\`${f.oldPath ? ` ← \`${f.oldPath}\`` : ""}${f.categories ? ` — ${cats(f.categories)}` : ""}`,
+    );
   out.push("");
 
   out.push(`## 2. Changed symbols`, "");
   if (!r.changedSymbols.length) out.push("_No symbol-level changes in supported source files._");
   else {
-    out.push(`| Symbol | Kind | File | Change | Lines |`, `|---|---|---|---|---|`);
+    out.push(`| Symbol | Kind | File | Change | Category | Lines |`, `|---|---|---|---|---|---|`);
     for (const c of r.changedSymbols) {
       const l = c.after ?? c.before;
       out.push(
-        `| ${name(c.symbolId)} | ${c.kind} | \`${c.filePath}\` | ${c.changes.join(", ")} | ${l ? `${l.startLine}–${l.endLine}` : ""} |`,
+        `| ${name(c.symbolId)} | ${c.kind} | \`${c.filePath}\` | ${c.changes.join(", ")} | ${cats(c.categories)} | ${l ? `${l.startLine}–${l.endLine}` : ""} |`,
       );
     }
   }
@@ -77,7 +82,23 @@ export function toMarkdown(r: AnalysisResult): string {
   section("4. Affected components", byKind("component"));
   section("5. Affected hooks", byKind("hook"));
 
-  out.push(`## 6. Impact paths (evidence)`, "");
+  out.push(`## 6. API calls in the impact zone`, "");
+  if (!r.apiCalls.length) out.push("_None found._");
+  for (const c of r.apiCalls)
+    out.push(
+      `- \`${c.method} ${c.url ?? "(dynamic URL)"}\`${c.baseDropped ? " (base URL not literal)" : ""} — ${c.client} in ${name(c.symbolId)} \`${c.filePath}:${c.line}\`${c.handlerSymbolId ? ` → handler ${name(c.handlerSymbolId)} \`${c.handlerSymbolId.split("#")[0]}\`` : ""}`,
+    );
+  out.push("");
+
+  out.push(`## 7. Related tests`, "");
+  if (!r.relatedTests.length) out.push("_No related test found._");
+  for (const t of r.relatedTests)
+    out.push(`- \`${t.filePath}\` (${t.kind}, via ${t.via}) covers ${t.covers.map(name).join(", ")}`);
+  if (r.untestedSymbols.length)
+    out.push("", `Changed symbols without a related test: ${r.untestedSymbols.map(name).join(", ")}`);
+  out.push("");
+
+  out.push(`## 8. Impact paths (evidence)`, "");
   if (!findings.length) out.push("_No consumers found._");
   for (const f of findings) {
     out.push(`- **${name(f.affectedSymbolId)}** — ${f.impactType}, confidence ${pct(f.confidence)}`);
@@ -86,13 +107,13 @@ export function toMarkdown(r: AnalysisResult): string {
   }
   out.push("");
 
-  out.push(`## 7. Import cycles`, "");
+  out.push(`## 9. Import cycles`, "");
   if (!r.cycles.length) out.push("_None._");
   for (const c of r.cycles.slice(0, 20)) out.push(`- ${c.map((f) => `\`${f}\``).join(" ↔ ")}`);
   if (r.cycles.length > 20) out.push(`- … ${r.cycles.length - 20} more`);
   out.push("");
 
-  out.push(`## 8. Analysis limits`, "");
+  out.push(`## 10. Analysis limits`, "");
   out.push(`Not traced statically (review manually):`, "");
   if (!r.limits.length) out.push("_None detected._");
   const counts = new Map<AnalysisLimit["kind"], number>();

@@ -2,7 +2,16 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { Command, InvalidArgumentError } from "commander";
-import { analyze, GitRepository, toMarkdown } from "@dipro/analysis-engine";
+import type { StoragePort } from "@dipro/application";
+import {
+  analyze,
+  formatProfile,
+  GitRepository,
+  loadConfig,
+  reindex,
+  scanProject,
+  toMarkdown,
+} from "@dipro/analysis-engine";
 
 const program = new Command("dipro-impact").description(
   "DIPRO Impact Analyzer — evidence-based change impact for TS/JS projects",
@@ -60,18 +69,54 @@ program
       } else process.stdout.write(report + "\n");
 
       if (opts.save) {
-        const { connect, postgresStorage } = await import("@dipro/db"); // lazy: DB is optional
+        // A project's `.dipro/config.json` with `redactSource: true` (the default) wins over --keep-source.
+        const config = loadConfig(result.projectPath);
+        const keep = !!opts.keepSource && !config.redactSource;
+        if (opts.keepSource && !keep) process.stderr.write("--keep-source ignored: project config sets redactSource\n");
         const { saveAnalysis } = await import("@dipro/application");
-        const { db, close } = connect();
-        try {
-          const id = await saveAnalysis(postgresStorage(db), result, { redactSource: !opts.keepSource });
-          process.stderr.write(`Saved analysis run ${id}${opts.keepSource ? "" : " (source redacted)"}\n`);
-        } finally {
-          await close();
-        }
+        const id = await withStorage((s) => saveAnalysis(s, result, { redactSource: !keep }));
+        process.stderr.write(`Saved analysis run ${id}${keep ? "" : " (source redacted)"}\n`);
       }
     },
   );
+
+const project = program.command("project").description("Project management (M01)");
+
+project
+  .command("scan")
+  .description("Detect framework, package manager, router, aliases, test and state libraries (read-only)")
+  .argument("[path]", "project directory", ".")
+  .option("--json", "print JSON")
+  .action((path: string, opts: { json?: boolean }) => {
+    const profile = scanProject(userPath(path));
+    loadConfig(profile.path); // report an invalid .dipro/config.json here rather than at analyze time
+    console.log(opts.json ? JSON.stringify(profile, null, 2) : formatProfile(profile));
+  });
+
+project
+  .command("add")
+  .description("Scan a project and register it in DATABASE_URL")
+  .argument("[path]", "project directory", ".")
+  .action(async (path: string) => {
+    const profile = scanProject(userPath(path));
+    loadConfig(profile.path);
+    console.log(formatProfile(profile));
+    const id = await withStorage((s) => s.saveProject(profile));
+    process.stderr.write(`Registered project ${id}\n`);
+  });
+
+project
+  .command("reindex")
+  .description("Rebuild the cached index snapshot of a commit (default HEAD)")
+  .argument("[path]", "project directory", ".")
+  .option("-r, --ref <ref>", "commit or branch", "HEAD")
+  .option("--full", "ignore an existing snapshot and rebuild it")
+  .action(async (path: string, opts: { ref: string; full?: boolean }) => {
+    const r = await reindex({ projectPath: userPath(path), ref: opts.ref, full: opts.full });
+    console.log(
+      `${r.cacheHit ? "Snapshot already cached" : "Indexed"} ${r.commit.slice(0, 8)}: ${r.files} files, ${r.symbols} symbols, ${r.edges} edges in ${r.durationMs} ms`,
+    );
+  });
 
 program
   .command("diff")
@@ -87,6 +132,17 @@ program
     for (const f of await git.diff(b, h))
       console.log(`${f.status.padEnd(9)} ${f.oldPath ? `${f.oldPath} -> ` : ""}${f.path}`);
   });
+
+/** Lazy: the DB is optional and only loaded for commands that persist. */
+async function withStorage<T>(fn: (s: StoragePort) => Promise<T>): Promise<T> {
+  const { connect, postgresStorage } = await import("@dipro/db");
+  const { db, close } = connect();
+  try {
+    return await fn(postgresStorage(db));
+  } finally {
+    await close();
+  }
+}
 
 program.parseAsync().catch((e: unknown) => {
   process.stderr.write(`error: ${e instanceof Error ? e.message : String(e)}\n`);

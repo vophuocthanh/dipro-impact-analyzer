@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@dipro/domain": "workspace:*",
-    "ts-morph": "^27"
+    "ts-morph": "^27",
+    "zod": "^4.6.7"
   }
 }

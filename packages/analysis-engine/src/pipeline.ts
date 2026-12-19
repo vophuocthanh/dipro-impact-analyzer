@@ -9,6 +9,7 @@ import type {
   ChangedSymbol,
   CodeSymbol,
   DependencyEdge,
+  DiproConfig,
 } from "@dipro/domain";
 import { GitRepository } from "./git/git.ts";
 import {
@@ -22,6 +23,11 @@ import { diffSymbols } from "./code-intelligence/symbol-diff.ts";
 import { detectRoutes } from "./code-intelligence/routes.ts";
 import { affectedRoutes, findCycles, traceImpact } from "./impact/traverse.ts";
 import { cacheKey, loadIndex, saveIndex } from "./cache/index-cache.ts";
+import { classifyFile, classifySymbol } from "./classify/classify.ts";
+import { linkApiCalls } from "./impact/api.ts";
+import { relatedTests } from "./impact/tests.ts";
+import { loadConfig, matchesAny } from "./project/config.ts";
+import { usedWorkspacePackages } from "./project/workspace.ts";
 
 export interface AnalyzeInput {
   projectPath: string;
@@ -36,6 +42,106 @@ export interface AnalyzeInput {
   timeoutMs?: number;
   signal?: AbortSignal;
   onProgress?: (stage: string) => void;
+  /** Defaults to the project's `.dipro/config.json` (working tree). */
+  config?: DiproConfig;
+}
+
+interface Repo {
+  projectPath: string;
+  gitRoot: string;
+  git: GitRepository;
+  /** Project folder relative to the repo root ("" at the root). */
+  prefix: string;
+}
+
+async function openRepo(path: string): Promise<Repo> {
+  const projectPath = await realpath(path);
+  const probe = new GitRepository(projectPath);
+  await probe.assertRepo();
+  const gitRoot = await realpath((await probe.run(["rev-parse", "--show-toplevel"])).trim());
+  // Run git from the repo root: from a subfolder, `git archive` would only export that subfolder.
+  return {
+    projectPath,
+    gitRoot,
+    git: new GitRepository(gitRoot),
+    prefix: relative(gitRoot, projectPath).split(sep).join("/"),
+  };
+}
+
+interface SnapshotOptions {
+  maxFileBytes: number;
+  config: DiproConfig;
+  cacheDir: string | null;
+  /** Ignore a cached snapshot and overwrite it. */
+  rebuild?: boolean;
+  checkpoint?: () => void;
+}
+
+/** Index of a commit (exported with `git archive`, cached) or, with `commit` null, of the working tree. */
+async function indexSnapshot(
+  repo: Repo,
+  commit: string | null,
+  o: SnapshotOptions,
+): Promise<{ index: CodeIndex; cacheHit: boolean }> {
+  const { gitRoot, prefix, git } = repo;
+  const key = commit ? cacheKey(commit, prefix, o.maxFileBytes, JSON.stringify(o.config)) : null;
+  if (o.cacheDir && key && !o.rebuild) {
+    const cached = await loadIndex(o.cacheDir, key);
+    if (cached) return { index: cached, cacheHit: true };
+  }
+  const opts = { maxFileBytes: o.maxFileBytes, checkpoint: o.checkpoint, config: o.config };
+  if (!commit)
+    return {
+      index: buildIndex(repo.projectPath, { ...opts, workspace: usedWorkspacePackages(repo.projectPath, gitRoot) }),
+      cacheHit: false,
+    };
+  const tree = await git.exportTree(commit);
+  try {
+    // Real path: TypeScript reports resolved files by real path (macOS tmp is behind the /var symlink).
+    const treeDir = await realpath(tree.dir);
+    const root = join(treeDir, prefix);
+    // Reuse installed deps so tsconfig `extends` and package types resolve; monorepos keep them at the root too.
+    for (const level of new Set([prefix, ""])) {
+      const src = join(gitRoot, level, "node_modules");
+      const dst = join(tree.dir, level, "node_modules");
+      if (existsSync(src) && existsSync(join(tree.dir, level)) && !existsSync(dst)) await symlink(src, dst, "dir");
+    }
+    const index = buildIndex(root, { ...opts, workspace: usedWorkspacePackages(root, treeDir) });
+    if (o.cacheDir && key) await saveIndex(o.cacheDir, key, index);
+    return { index, cacheHit: false };
+  } finally {
+    await tree.cleanup();
+  }
+}
+
+const defaultCacheDir = (dir: string | false | undefined) =>
+  dir === false ? null : (dir ?? join(homedir(), ".dipro", "cache"));
+
+/** M01.5 rebuild the index snapshot of a commit (V1: full rebuild; `full` also ignores an existing snapshot). */
+export async function reindex(input: {
+  projectPath: string;
+  ref?: string;
+  full?: boolean;
+  cacheDir?: string | false;
+  maxFileBytes?: number;
+}): Promise<{ commit: string; files: number; symbols: number; edges: number; durationMs: number; cacheHit: boolean }> {
+  const started = Date.now();
+  const repo = await openRepo(input.projectPath);
+  const commit = await repo.git.resolve(input.ref ?? "HEAD");
+  const { index, cacheHit } = await indexSnapshot(repo, commit, {
+    maxFileBytes: input.maxFileBytes ?? 1_000_000,
+    config: loadConfig(repo.projectPath),
+    cacheDir: defaultCacheDir(input.cacheDir),
+    rebuild: input.full,
+  });
+  return {
+    commit,
+    files: index.files.length,
+    symbols: index.symbols.size,
+    edges: index.edges.length,
+    durationMs: Date.now() - started,
+    cacheHit,
+  };
 }
 
 const SOURCE = /\.(ts|tsx|js|jsx|mts|cts|mjs|cjs)$/;
@@ -64,15 +170,20 @@ export async function analyze(input: AnalyzeInput): Promise<AnalysisResult> {
     }
   };
 
-  const projectPath = await realpath(input.projectPath);
-  const probe = new GitRepository(projectPath);
-  await probe.assertRepo();
-  const gitRoot = await realpath((await probe.run(["rev-parse", "--show-toplevel"])).trim());
-  // Run git from the repo root: from a subfolder, `git archive` would only export that subfolder.
-  const git = new GitRepository(gitRoot);
-  const prefix = relative(gitRoot, projectPath).split(sep).join("/");
-  const toProject = (p: string) => (prefix ? (p.startsWith(prefix + "/") ? p.slice(prefix.length + 1) : null) : p);
-  const toGit = (p: string) => (prefix ? `${prefix}/${p}` : p);
+  const repo = await openRepo(input.projectPath);
+  const { projectPath, gitRoot, git, prefix } = repo;
+  const config = input.config ?? loadConfig(projectPath);
+  // Files of workspace packages are part of the analysis (ids `../../packages/ui/...`).
+  // shortcut: package dirs come from the working tree, not the compared commits; fine unless packages move.
+  const wsDirs = usedWorkspacePackages(projectPath, gitRoot).map(
+    (w) => relative(gitRoot, w.dir).split(sep).join("/") + "/",
+  );
+  const toProject = (p: string) => {
+    if (!prefix) return p;
+    if (p.startsWith(prefix + "/")) return p.slice(prefix.length + 1);
+    return wsDirs.some((d) => p.startsWith(d)) ? posix.relative(prefix, p) : null;
+  };
+  const toGit = (p: string) => (prefix ? posix.normalize(posix.join(prefix, p)) : p);
 
   const { headCommit, baseCommit, changedFiles } = await stage("git_diff", async () => {
     const headCommit = input.head ? await git.resolve(input.head) : null;
@@ -87,36 +198,14 @@ export async function analyze(input: AnalyzeInput): Promise<AnalysisResult> {
     return { headCommit, baseCommit, changedFiles };
   });
 
-  const maxFileBytes = input.maxFileBytes ?? 1_000_000;
-  const cacheDir = input.cacheDir === false ? null : (input.cacheDir ?? join(homedir(), ".dipro", "cache"));
-  const key = headCommit ? cacheKey(headCommit, prefix, maxFileBytes) : null;
-  let cacheHit = false;
-
-  const index: CodeIndex = await stage("index", async () => {
-    if (cacheDir && key) {
-      const cached = await loadIndex(cacheDir, key);
-      if (cached) {
-        cacheHit = true;
-        return cached;
-      }
-    }
-    if (!headCommit) return buildIndex(projectPath, { maxFileBytes, checkpoint });
-    const tree = await git.exportTree(headCommit);
-    try {
-      const root = join(tree.dir, prefix);
-      // Reuse installed deps so tsconfig `extends` and package types resolve; monorepos keep them at the root too.
-      for (const level of new Set([prefix, ""])) {
-        const src = join(gitRoot, level, "node_modules");
-        const dst = join(tree.dir, level, "node_modules");
-        if (existsSync(src) && existsSync(join(tree.dir, level)) && !existsSync(dst)) await symlink(src, dst, "dir");
-      }
-      const built = buildIndex(root, { maxFileBytes, checkpoint });
-      if (cacheDir && key) await saveIndex(cacheDir, key, built);
-      return built;
-    } finally {
-      await tree.cleanup();
-    }
-  });
+  const { index, cacheHit } = await stage("index", () =>
+    indexSnapshot(repo, headCommit, {
+      maxFileBytes: input.maxFileBytes ?? 1_000_000,
+      config,
+      cacheDir: defaultCacheDir(input.cacheDir),
+      checkpoint,
+    }),
+  );
 
   const headText = (path: string) =>
     headCommit ? git.show(headCommit, toGit(path)) : readFile(join(projectPath, path), "utf8").catch(() => null);
@@ -131,27 +220,44 @@ export async function analyze(input: AnalyzeInput): Promise<AnalysisResult> {
     }
     for (const f of changedFiles) {
       checkpoint();
-      if (!SOURCE.test(f.path) || f.path.split("/").some((p) => IGNORED_DIRS.includes(p))) continue;
+      if (!SOURCE.test(f.path) || f.path.split("/").some((p) => IGNORED_DIRS.includes(p))) {
+        f.categories = classifyFile(f.path, config.testDirs);
+        continue;
+      }
+      if (matchesAny(f.path, config.ignore)) continue; // listed as a changed file, not analyzed
       const beforePath = f.oldPath ?? f.path;
       const beforeText = f.status === "added" ? null : await git.show(baseCommit, toGit(beforePath));
       const before = beforeText === null ? [] : extractSymbolsFromText(beforePath, beforeText);
+      const afterText = f.status === "deleted" ? null : await headText(f.path);
       let after = f.status === "deleted" ? [] : (byFile.get(f.path) ?? []);
-      if (f.status !== "deleted" && after.length === 0) {
-        // File outside the indexed set (e.g. excluded or skipped): still diff it, it just has no graph edges.
-        const text = await headText(f.path);
-        if (text !== null) after = extractSymbolsFromText(f.path, text);
+      // File outside the indexed set (e.g. excluded or skipped): still diff it, it just has no graph edges.
+      if (afterText !== null && after.length === 0) after = extractSymbolsFromText(f.path, afterText);
+      for (const symbol of diffSymbols(before, after, f.path)) {
+        const categories = classifySymbol({
+          symbol,
+          beforeText,
+          afterText,
+          apiCalls: index.apiCalls,
+          testDirs: config.testDirs,
+        });
+        out.push(categories.length ? { ...symbol, categories } : symbol);
       }
-      out.push(...diffSymbols(before, after, f.path));
     }
     return out;
   });
 
-  const { edges, limits } = linkBrokenImports(index, changedFiles, changedSymbols);
+  const linked = linkBrokenImports(index, changedFiles, changedSymbols);
+  const { limits } = linked;
+  const routes = detectRoutes(index.files);
+  const api = linkApiCalls(index.apiCalls, routes, index.symbols);
+  const edges = [...linked.edges, ...api.edges];
 
   const { impactFindings, cycles } = await stage("impact", () => ({
     impactFindings: traceImpact(changedSymbols, edges, index.symbols, { maxDepth: input.maxDepth }),
     cycles: findCycles(edges),
   }));
+  const zone = new Set([...changedSymbols.map((c) => c.symbolId), ...impactFindings.map((f) => f.affectedSymbolId)]);
+  const tests = relatedTests(changedSymbols, impactFindings, index.files, config.testDirs);
 
   const touched = new Map<string, string>();
   for (const c of changedSymbols) if (!touched.has(c.filePath)) touched.set(c.filePath, c.symbolId);
@@ -166,8 +272,11 @@ export async function analyze(input: AnalyzeInput): Promise<AnalysisResult> {
     changedFiles,
     changedSymbols,
     impactFindings,
-    affectedRoutes: affectedRoutes(detectRoutes(index.files), touched, index.middleware),
+    affectedRoutes: affectedRoutes(routes, touched, index.middleware),
     cycles,
+    apiCalls: api.calls.filter((c) => zone.has(c.symbolId)),
+    relatedTests: tests.relatedTests,
+    untestedSymbols: tests.untestedSymbols,
     limits,
     stats: {
       files: index.files.length,

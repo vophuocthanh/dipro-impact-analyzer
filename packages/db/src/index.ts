@@ -2,7 +2,7 @@ import { basename } from "node:path";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import type { StoragePort } from "@dipro/application";
-import type { AnalysisResult } from "@dipro/domain";
+import type { AnalysisResult, ProjectProfile } from "@dipro/domain";
 import { analysisRuns, projects } from "./schema.ts";
 
 export * from "./schema.ts";
@@ -17,7 +17,16 @@ export type Db = ReturnType<typeof connect>["db"];
 
 /** Postgres implementation of StoragePort. Which server (local Docker or Neon) is decided by DATABASE_URL. */
 export function postgresStorage(db: Db): StoragePort {
-  return { saveAnalysis: (r) => insertRun(db, r) };
+  return { saveAnalysis: (r) => insertRun(db, r), saveProject: (p) => upsertProject(db, p) };
+}
+
+async function upsertProject(db: Db, p: ProjectProfile): Promise<string> {
+  const [row] = await db
+    .insert(projects)
+    .values({ name: p.name, path: p.path, profile: p })
+    .onConflictDoUpdate({ target: projects.path, set: { name: p.name, profile: p } })
+    .returning({ id: projects.id });
+  return row!.id;
 }
 
 /** Upserts the project by path and records one completed run. Returns the run id. */
