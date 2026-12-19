@@ -39,7 +39,6 @@ export function memoryStorage() {
     deleteProject: async (id) => projects.delete(id),
     async createRun(r) {
       const rec: AnalysisRecord = {
-        id: `a-${++n}`,
         ...r,
         baseCommit: null,
         headCommit: null,

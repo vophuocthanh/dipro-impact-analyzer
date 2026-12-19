@@ -87,9 +87,10 @@ export class ProjectsController {
   @Post(":id/analyses")
   @HttpCode(202)
   async analyze(@Param("id") id: string, @Body() body: unknown): Promise<CreateAnalysisResponse> {
-    const analysis = await this.svc.startAnalysis(id, parse(CreateAnalysisBody, body));
+    const { reused, ...analysis } = await this.svc.startAnalysis(id, parse(CreateAnalysisBody, body));
     return {
       analysis,
+      reused,
       statusUrl: `${API_PREFIX}/analyses/${analysis.id}/status`,
       eventsUrl: `${API_PREFIX}/analyses/${analysis.id}/events`,
     };

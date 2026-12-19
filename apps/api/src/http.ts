@@ -29,7 +29,14 @@ export function parse<S extends z.ZodType>(schema: S, input: unknown): z.output<
   return r.data;
 }
 
-const STATUS: Record<AppError["code"], number> = { not_found: 404, forbidden: 403, conflict: 409, invalid: 400 };
+const STATUS: Record<AppError["code"], number> = {
+  not_found: 404,
+  forbidden: 403,
+  conflict: 409,
+  invalid: 400,
+  unavailable: 503,
+};
+const RETRY_AFTER_S = "10";
 
 /** One error shape for every failure; internals are logged, never returned. */
 @Catch()
@@ -46,9 +53,11 @@ export class ErrorFilter implements ExceptionFilter {
     } else if (e instanceof AppError) {
       status = STATUS[e.code];
       body = { error: { code: e.code, message: e.message } };
+      if (status === 503) void reply.header("retry-after", RETRY_AFTER_S);
     } else if (e instanceof HttpException) {
       status = e.getStatus();
-      body = { error: { code: status === 404 ? "not_found" : "http", message: e.message } };
+      const code = status === 404 ? "not_found" : status === 401 ? "unauthorized" : "http";
+      body = { error: { code, message: e.message } };
     } else if (
       e instanceof Error &&
       /Invalid ref|unknown revision|bad revision|Needed a single revision/.test(e.message)

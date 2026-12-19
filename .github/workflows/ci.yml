@@ -33,4 +33,6 @@ jobs:
         env: { DATABASE_URL: "postgres://unused" }
       - run: pnpm typecheck
       - run: pnpm test
+      # Vitest resolves modules its own way; this loads the SWC build under plain Node (catches ESM import cycles).
+      - run: pnpm --filter @dipro/api smoke
       - run: pnpm bench

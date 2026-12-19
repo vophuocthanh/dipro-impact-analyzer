@@ -33,6 +33,16 @@ export class InProcessJobRunner implements JobRunnerPort {
     return !!job;
   }
 
+  position(id: string): number | null {
+    if (this.running.has(id)) return 0;
+    const i = this.queue.findIndex((j) => j.id === id);
+    return i < 0 ? null : i + 1;
+  }
+
+  queued(): number {
+    return this.queue.length;
+  }
+
   idle(): Promise<void> {
     return this.running.size || this.queue.length ? new Promise((r) => this.idleWaiters.push(r)) : Promise.resolve();
   }

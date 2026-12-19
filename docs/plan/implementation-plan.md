@@ -268,6 +268,8 @@ snapshot ở cache đĩa thay vì bảng blob; `changed_symbols`/`finding_feedba
 - P3.6: migration `0000_init` chạy được trên DB trống, chạy lại lần 2 vẫn an toàn; CI kiểm tra schema và migration khớp nhau.
 - P3.7/P3.8: e2e (Postgres thật) kiểm tra token, path traversal / symlink, ref bắt đầu bằng `-`, giới hạn graph 500 node, vòng đời analyze → SSE → kết quả.
 - Đã thử trên portfolio và english: đăng ký project, analyze, SSE, graph, hủy.
+- OpenAPI 3.1 sinh từ schema Zod của `packages/contracts`, Swagger UI ở `/api/docs` (chạy offline). Test đối chiếu tài liệu với route thật và validate theo chuẩn.
+- Nhiều người cùng lúc ([ADR-009](../adr/ADR-009-concurrent-analyses.md)): concurrency 2, gộp yêu cầu trùng, hàng đợi tối đa 20 (503 + `Retry-After`), `queuePosition`. 6 yêu cầu đồng thời trên 3 repo thật: 40,8 s → 22,7 s.
 
 ### Phase 4 — Dashboard V1 (2 tuần)
 

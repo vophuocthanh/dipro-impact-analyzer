@@ -13,6 +13,8 @@ export interface ServiceDeps {
   events: AnalysisEvents;
   /** Real paths of directories projects may live in (P3.8). */
   allowedRoots: string[];
+  /** Waiting analyses beyond this are refused (503) instead of piling up. */
+  maxQueue?: number;
 }
 
 export const GRAPH_MAX_NODES = 500;
@@ -23,6 +25,9 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 /** Use cases of the HTTP API (P3.1). Framework-free: adapters validate input and map AppError codes. */
 export function createServices(d: ServiceDeps) {
   const { storage, analyzer, repo, jobs, events } = d;
+  const maxQueue = d.maxQueue ?? 20;
+  /** Unfinished run per identical request: a second user asking the same thing joins the first run. */
+  const inFlight = new Map<string, Promise<AnalysisRecord>>();
 
   const project = async (id: string) => (await storage.getProject(id)) ?? Promise.reject(notFound("project"));
   const run = async (id: string) => (await storage.getRun(id)) ?? Promise.reject(notFound("analysis"));
@@ -83,8 +88,37 @@ export function createServices(d: ServiceDeps) {
 
     async startAnalysis(projectId: string, req: { base: string; head?: string; maxDepth?: number }) {
       const p = await project(projectId);
-      const rec = await storage.createRun({ projectId, baseRef: req.base, headRef: req.head ?? "WORKING_TREE" });
-      jobs.enqueue(rec.id, async (signal) => {
+      // The working tree can change between two clicks, so only ref-to-ref requests are shared.
+      const key = req.head ? JSON.stringify([projectId, req.base, req.head, req.maxDepth ?? null]) : null;
+      // Checked and reserved with no await in between, so simultaneous identical requests cannot both create a run.
+      const joined = key ? inFlight.get(key) : undefined;
+      if (joined) {
+        const existing = await storage.getRun((await joined).id);
+        if (existing && UNFINISHED.has(existing.status)) return { ...existing, reused: true };
+      }
+      // Cap check and enqueue are synchronous (the id is ours, the row is written after), so simultaneous
+      // requests cannot all see room in the queue.
+      if (jobs.queued() >= maxQueue)
+        throw new AppError("unavailable", `analysis queue is full (${maxQueue} waiting), retry later`);
+      const id = globalThis.crypto.randomUUID();
+      const created = storage.createRun({
+        id,
+        projectId,
+        baseRef: req.base,
+        headRef: req.head ?? "WORKING_TREE",
+      });
+      if (key) inFlight.set(key, created);
+      const release = () => key && inFlight.get(key) === created && inFlight.delete(key);
+      jobs.enqueue(id, async (signal) => {
+        try {
+          await execute(await created, signal);
+        } finally {
+          release();
+        }
+      });
+      return { ...(await created), reused: false };
+
+      async function execute(rec: AnalysisRecord, signal: AbortSignal) {
         if (signal.aborted) return finish(rec.id, "cancelled");
         await storage.updateRun(rec.id, { status: "running" });
         events.publish(rec.id, { type: "status", status: "running" });
@@ -107,8 +141,11 @@ export function createServices(d: ServiceDeps) {
         } catch (e) {
           await finish(rec.id, signal.aborted ? "cancelled" : "failed", signal.aborted ? null : message(e));
         }
-      });
-      return rec;
+      }
+    },
+    async analysisStatus(id: string) {
+      const { status, stage, error } = await run(id);
+      return { status, stage, error, queuePosition: status === "pending" ? jobs.position(id) : null };
     },
     listAnalyses: async (projectId: string, limit = 50) => (
       await project(projectId),

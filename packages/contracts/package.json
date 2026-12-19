@@ -10,5 +10,8 @@
   "dependencies": {
     "@dipro/domain": "workspace:*",
     "zod": "^4"
+  },
+  "devDependencies": {
+    "@apidevtools/swagger-parser": "^13.1.0"
   }
 }

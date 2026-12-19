@@ -3,7 +3,9 @@ import { Controller, Get, type DynamicModule, Module } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
 import { AnalysisEvents, createServices, InProcessJobRunner } from "@dipro/application";
-import { API_PREFIX } from "@dipro/contracts";
+import { API_PREFIX, API_VERSION, openApiDocument } from "@dipro/contracts";
+import swagger from "@fastify/swagger";
+import swaggerUi from "@fastify/swagger-ui";
 import { connect, migrate, postgresStorage } from "@dipro/db";
 import { AnalysesController } from "./analyses.controller.ts";
 import type { ApiConfig } from "./config.ts";
@@ -33,6 +35,7 @@ export async function createApp(config: ApiConfig): Promise<{ app: NestFastifyAp
     jobs,
     events,
     allowedRoots: config.allowedRoots,
+    maxQueue: config.maxQueue,
   });
   await services.interruptUnfinished();
 
@@ -56,6 +59,12 @@ export async function createApp(config: ApiConfig): Promise<{ app: NestFastifyAp
     methods: ["GET", "POST", "PATCH", "DELETE"],
     allowedHeaders: ["authorization", "content-type"],
   });
+  // Docs are plain Fastify routes (outside Nest's guard) and contain no data: open without a token.
+  // Assets are served from node_modules, so the docs work offline.
+  const document = openApiDocument({ version: API_VERSION, serverUrl: `http://${config.host}:${config.port}` });
+  // `as never`: the plugin's types stop at OpenAPI 3.0; the document is 3.1 (validated in contracts tests).
+  await app.register(swagger, { mode: "static", specification: { document: document as never } });
+  await app.register(swaggerUi, { routePrefix: "/api/docs", uiConfig: { persistAuthorization: false } });
   app.useGlobalGuards(new TokenGuard(config.token));
   app.useGlobalFilters(new ErrorFilter());
   app.enableShutdownHooks();
