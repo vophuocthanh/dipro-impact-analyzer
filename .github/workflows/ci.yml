@@ -41,3 +41,11 @@ jobs:
       - if: matrix.node == 22
         run: pnpm --filter @dipro/web e2e
       - run: pnpm bench
+      # P7.7: the npm package installs from its tarball and runs outside the monorepo.
+      - if: matrix.node == 22
+        name: Packaged CLI
+        run: |
+          pnpm --filter @dipro/cli package
+          cd "$(mktemp -d)" && npm init -y >/dev/null
+          npm install --no-audit --no-fund "$GITHUB_WORKSPACE"/apps/cli/dist/dipro-impact-cli-*.tgz
+          npx dipro-impact --help >/dev/null
