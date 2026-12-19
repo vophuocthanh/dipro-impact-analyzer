@@ -1,13 +1,18 @@
-import { createHash } from "node:crypto";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate as runMigrations } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 import type { StoragePort } from "@dipro/application";
-import type { AnalysisRecord, AnalysisResult, ImpactFinding, ProjectProfile, ProjectRecord } from "@dipro/domain";
-import { analysisRuns, impactFindings, projects } from "./schema.ts";
+import {
+  type AnalysisRecord,
+  type AnalysisResult,
+  findingFingerprint,
+  type ProjectProfile,
+  type ProjectRecord,
+} from "@dipro/domain";
+import { analysisRuns, findingFeedback, impactFindings, projects } from "./schema.ts";
 
 export * from "./schema.ts";
 
@@ -23,11 +28,6 @@ export const MIGRATIONS_DIR = join(dirname(fileURLToPath(import.meta.url)), ".."
 
 /** Applies pending migrations (drizzle-kit generate output). Never `push` once a DB holds data (P3.6). */
 export const migrate = (db: Db) => runMigrations(db, { migrationsFolder: MIGRATIONS_DIR });
-
-export const fingerprint = (f: Pick<ImpactFinding, "sourceSymbolId" | "affectedSymbolId" | "dependencyPath">) =>
-  createHash("sha1")
-    .update([f.sourceSymbolId, f.affectedSymbolId, ...f.dependencyPath].join("\0"))
-    .digest("hex");
 
 /** Ids come from URLs: a malformed one is simply not found (Postgres would reject the uuid cast). */
 const isUuid = (id: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
@@ -83,7 +83,7 @@ const counts = (r: AnalysisResult) => ({
 async function insertFindings(tx: Pick<Db, "insert">, runId: string, r: AnalysisResult) {
   const rows = r.impactFindings.map((f) => ({
     runId,
-    fingerprint: fingerprint(f),
+    fingerprint: findingFingerprint(f),
     sourceSymbolId: f.sourceSymbolId,
     affectedSymbolId: f.affectedSymbolId,
     affectedKind: f.affectedKind,
@@ -189,6 +189,29 @@ export function postgresStorage(db: Db): StoragePort {
           .orderBy(desc(analysisRuns.createdAt))
           .limit(limit)
       ).map(toRun),
+    async getFeedback(projectId, fps) {
+      if (!isUuid(projectId) || !fps.length) return {};
+      const rows = await db
+        .select({ fingerprint: findingFeedback.fingerprint, verdict: findingFeedback.verdict })
+        .from(findingFeedback)
+        .where(and(eq(findingFeedback.projectId, projectId), inArray(findingFeedback.fingerprint, fps)));
+      return Object.fromEntries(rows.map((r) => [r.fingerprint, r.verdict]));
+    },
+    async setFeedback(projectId, fingerprint, verdict) {
+      if (!verdict) {
+        await db
+          .delete(findingFeedback)
+          .where(and(eq(findingFeedback.projectId, projectId), eq(findingFeedback.fingerprint, fingerprint)));
+        return;
+      }
+      await db
+        .insert(findingFeedback)
+        .values({ projectId, fingerprint, verdict })
+        .onConflictDoUpdate({
+          target: [findingFeedback.projectId, findingFeedback.fingerprint],
+          set: { verdict, updatedAt: new Date() },
+        });
+    },
     async interruptUnfinished() {
       const rows = await db
         .update(analysisRuns)

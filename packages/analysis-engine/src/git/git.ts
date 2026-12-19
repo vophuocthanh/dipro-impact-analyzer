@@ -86,6 +86,28 @@ export class GitRepository {
     return this.run(["show", `${commit}:${path}`]).catch(() => null);
   }
 
+  /**
+   * Unified diff of one file. `head` null = working tree; an untracked file shows as fully added.
+   * `file` is relative to `this.root` (the project), as in analysis results.
+   */
+  async fileDiff(base: string, head: string | null, file: string): Promise<string> {
+    const out = await this.run([
+      "diff",
+      "-M",
+      "--no-ext-diff",
+      "--no-color",
+      base,
+      ...(head ? [head] : []),
+      "--",
+      file,
+    ]);
+    if (out || head) return out;
+    // `git diff --no-index` exits 1 when the files differ; its stdout is the diff.
+    return this.run(["diff", "--no-index", "--no-color", "--", "/dev/null", file]).catch(
+      (e: { stdout?: string }) => e.stdout ?? "",
+    );
+  }
+
   /** Extracts a revision into a temp dir without touching the repo's worktrees or index. */
   async exportTree(commit: string): Promise<{ dir: string; cleanup: () => Promise<void> }> {
     const dir = await mkdtemp(join(tmpdir(), "dipro-tree-"));

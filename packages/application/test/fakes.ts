@@ -1,4 +1,4 @@
-import type { AnalysisRecord, AnalysisResult, ProjectProfile, ProjectRecord } from "@dipro/domain";
+import type { AnalysisRecord, AnalysisResult, FeedbackVerdict, ProjectProfile, ProjectRecord } from "@dipro/domain";
 import type { StoragePort } from "../src/index.ts";
 
 /** In-memory StoragePort for use-case tests. */
@@ -7,6 +7,7 @@ export function memoryStorage() {
   const runs = new Map<string, AnalysisRecord>();
   const results = new Map<string, AnalysisResult>();
   const saved: AnalysisResult[] = [];
+  const feedback = new Map<string, FeedbackVerdict>(); // `${projectId} ${fingerprint}`
   let n = 0;
   const storage: StoragePort = {
     saveAnalysis: async (r) => (saved.push(r), `run-${++n}`),
@@ -78,6 +79,18 @@ export function memoryStorage() {
           k++;
         }
       return k;
+    },
+    async getFeedback(projectId, fps) {
+      const out: Record<string, FeedbackVerdict> = {};
+      for (const fp of fps) {
+        const v = feedback.get(`${projectId} ${fp}`);
+        if (v) out[fp] = v;
+      }
+      return out;
+    },
+    async setFeedback(projectId, fp, verdict) {
+      if (verdict) feedback.set(`${projectId} ${fp}`, verdict);
+      else feedback.delete(`${projectId} ${fp}`);
     },
   };
   return { storage, saved, runs, results, projects };

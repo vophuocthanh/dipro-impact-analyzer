@@ -1,4 +1,13 @@
-import type { AnalysisRecord, AnalysisResult, DependencyKind, DiproConfig } from "@dipro/domain";
+import {
+  type AnalysisRecord,
+  type AnalysisResult,
+  type DependencyKind,
+  type DiproConfig,
+  type FeedbackVerdict,
+  findingFingerprint,
+  type ImpactFindingView,
+  isSecretPath,
+} from "@dipro/domain";
 import { AppError, notFound } from "./errors.ts";
 import type { AnalysisEvents } from "./events.ts";
 import { findPath, queryGraph } from "./graph-query.ts";
@@ -18,6 +27,8 @@ export interface ServiceDeps {
 }
 
 export const GRAPH_MAX_NODES = 500;
+/** Longest source excerpt one request may read. */
+export const SOURCE_MAX_LINES = 400;
 export const GRAPH_MAX_DEPTH = 5;
 const UNFINISHED = new Set<AnalysisRecord["status"]>(["pending", "running"]);
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -45,6 +56,26 @@ export function createServices(d: ServiceDeps) {
     const inside = d.allowedRoots.some((r) => real === r || real.startsWith(r.endsWith("/") ? r : `${r}/`));
     if (!inside) throw new AppError("forbidden", `path is outside the allowed roots (${d.allowedRoots.join(", ")})`);
     return real;
+  }
+
+  /**
+   * Files of a completed run that may be read through the API: those the result names (changed, affected,
+   * evidence, routes, tests), never secrets. Arbitrary repository files are out of reach.
+   */
+  async function readableFile(analysisId: string, file: string) {
+    const r = await run(analysisId);
+    const res = await result(analysisId);
+    if (isSecretPath(file)) throw new AppError("forbidden", "secret files are never served");
+    const named = new Set<string>([
+      ...res.changedFiles.flatMap((f) => [f.path, ...(f.oldPath ? [f.oldPath] : [])]),
+      ...res.impactFindings.flatMap((f) => [f.affectedFile, ...f.evidence.map((e) => e.filePath)]),
+      ...res.changedSymbols.map((s) => s.filePath),
+      ...res.affectedRoutes.map((x) => x.filePath),
+      ...res.relatedTests.map((t) => t.filePath),
+    ]);
+    if (!named.has(file)) throw new AppError("not_found", "file is not part of this analysis");
+    const p = await project(r.projectId);
+    return { p, res, head: res.headCommit === "WORKING_TREE" ? null : res.headCommit };
   }
 
   async function finish(id: string, status: AnalysisRecord["status"], error: string | null = null) {
@@ -166,12 +197,43 @@ export function createServices(d: ServiceDeps) {
     async getImpacts(id: string, page: { offset: number; limit: number; kind?: string }) {
       const r = await result(id);
       const all = page.kind ? r.impactFindings.filter((f) => f.affectedKind === page.kind) : r.impactFindings;
+      const slice = all.slice(page.offset, page.offset + page.limit);
+      const fps = slice.map(findingFingerprint);
+      const verdicts = fps.length ? await storage.getFeedback((await run(id)).projectId, fps) : {};
+      const items: ImpactFindingView[] = slice.map((f, i) => ({
+        ...f,
+        fingerprint: fps[i]!,
+        feedback: verdicts[fps[i]!] ?? null,
+      }));
+      return { total: all.length, items, affectedRoutes: r.affectedRoutes, apiCalls: r.apiCalls };
+    },
+    /** Kept per project and fingerprint, so a later run of the same change shows it again (P4.8). */
+    async setFeedback(projectId: string, fingerprint: string, verdict: FeedbackVerdict | null) {
+      await project(projectId);
+      await storage.setFeedback(projectId, fingerprint, verdict);
+      return { fingerprint, feedback: verdict };
+    },
+    /** Lines `from..to` (1-based, inclusive) of a file as the run saw it: the head commit, or the working tree. */
+    async getSource(id: string, q: { path: string; from: number; to: number }) {
+      const { p, head } = await readableFile(id, q.path);
+      const text = await repo.readFile(p.path, head, q.path);
+      if (text === null) throw notFound("file at this revision");
+      const lines = text.split("\n");
+      const from = Math.max(1, q.from);
+      const to = Math.min(lines.length, q.to, from + SOURCE_MAX_LINES - 1);
       return {
-        total: all.length,
-        items: all.slice(page.offset, page.offset + page.limit),
-        affectedRoutes: r.affectedRoutes,
-        apiCalls: r.apiCalls,
+        path: q.path,
+        commit: head ?? "WORKING_TREE",
+        from,
+        to,
+        totalLines: lines.length,
+        lines: lines.slice(from - 1, to),
       };
+    },
+    async getFileDiff(id: string, path: string) {
+      const { p, res, head } = await readableFile(id, path);
+      if (!res.changedFiles.some((f) => f.path === path)) throw new AppError("not_found", "file did not change");
+      return { path, diff: await repo.fileDiff(p.path, res.baseCommit, head, path) };
     },
     async getTests(id: string) {
       const r = await result(id);

@@ -35,4 +35,9 @@ jobs:
       - run: pnpm test
       # Vitest resolves modules its own way; this loads the SWC build under plain Node (catches ESM import cycles).
       - run: pnpm --filter @dipro/api smoke
+      # Main dashboard flow in a real browser against the real API (P4.3).
+      - if: matrix.node == 22
+        run: pnpm --filter @dipro/web exec playwright install --with-deps chromium
+      - if: matrix.node == 22
+        run: pnpm --filter @dipro/web e2e
       - run: pnpm bench

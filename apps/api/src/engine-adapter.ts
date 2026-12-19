@@ -1,4 +1,5 @@
-import { realpath, stat } from "node:fs/promises";
+import { readFile, realpath, stat } from "node:fs/promises";
+import { join, sep } from "node:path";
 import { Worker } from "node:worker_threads";
 import { GitRepository, loadConfig, scanProject } from "@dipro/analysis-engine";
 import type { analyze, loadGraph, reindex } from "@dipro/analysis-engine";
@@ -91,6 +92,16 @@ export const gitRepository: RepositoryPort = {
       .catch(() => false),
   branches: (path) => new GitRepository(path).branches(),
   commits: (path, ref, limit) => new GitRepository(path).commits(ref, limit),
+  async readFile(projectPath, commit, file) {
+    const git = new GitRepository(projectPath);
+    // `rev:./path` is relative to the project dir; git itself refuses paths that leave the repository.
+    if (commit) return git.show(commit, `./${file}`);
+    const top = (await git.run(["rev-parse", "--show-toplevel"])).trim();
+    const real = await realpath(join(projectPath, file)).catch(() => null);
+    if (!real || !real.startsWith(top + sep)) return null; // working tree: stay inside the repository
+    return readFile(real, "utf8");
+  },
+  fileDiff: (projectPath, base, head, file) => new GitRepository(projectPath).fileDiff(base, head, file),
   async diff(path, base, head) {
     const git = new GitRepository(path);
     const h = head ? await git.resolve(head) : null;

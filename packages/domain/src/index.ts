@@ -269,3 +269,30 @@ export interface AnalysisRecord {
 
 export type AnalysisEvent =
   { type: "stage"; stage: string } | { type: "status"; status: AnalysisStatus; error?: string | null };
+
+// Feedback on findings (M07.5, minimal)
+export type FeedbackVerdict = "correct" | "not_relevant" | "false_positive";
+
+/**
+ * Stable id of a finding across runs: the changed symbol and the affected one. The path is left out on purpose,
+ * so a refactor of a symbol in between does not lose the feedback (ADR-010). FNV-1a 64, pure (no node:crypto).
+ */
+export function findingFingerprint(f: Pick<ImpactFinding, "sourceSymbolId" | "affectedSymbolId">): string {
+  let h = 0xcbf29ce484222325n;
+  for (const ch of `${f.sourceSymbolId}\0${f.affectedSymbolId}`) {
+    h ^= BigInt(ch.codePointAt(0)!);
+    h = (h * 0x100000001b3n) & 0xffffffffffffffffn;
+  }
+  return h.toString(16).padStart(16, "0");
+}
+
+/** Files whose content must never leave the repo through the API (snippets, diffs). Matched by path only. */
+export const isSecretPath = (path: string): boolean =>
+  /(^|\/)(\.env(\.[\w.-]+)?|\.npmrc|\.netrc|id_(rsa|dsa|ecdsa|ed25519)|[^/]*\.(pem|key|p12|pfx|keystore|jks))$/i.test(
+    path,
+  );
+
+export interface ImpactFindingView extends ImpactFinding {
+  fingerprint: string;
+  feedback: FeedbackVerdict | null;
+}

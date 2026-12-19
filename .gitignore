@@ -4,3 +4,7 @@ node_modules
 *.log
 reports/
 dist
+.next
+next-env.d.ts
+playwright-report
+test-results

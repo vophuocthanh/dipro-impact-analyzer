@@ -1,5 +1,5 @@
-import { index, integer, jsonb, pgTable, real, text, timestamp, uuid } from "drizzle-orm/pg-core";
-import type { AnalysisResult, DiproConfig, ProjectProfile, SourceEvidence } from "@dipro/domain";
+import { index, integer, jsonb, pgTable, primaryKey, real, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import type { AnalysisResult, DiproConfig, FeedbackVerdict, ProjectProfile, SourceEvidence } from "@dipro/domain";
 
 export const projects = pgTable("projects", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -61,4 +61,20 @@ export const impactFindings = pgTable(
     evidence: jsonb("evidence").$type<SourceEvidence[]>().notNull(),
   },
   (t) => [index("impact_findings_run_idx").on(t.runId), index("impact_findings_fingerprint_idx").on(t.fingerprint)],
+);
+
+/** M07.5 minimal: one verdict per finding fingerprint and project, shown again in later runs (ADR-010). */
+export const findingFeedback = pgTable(
+  "finding_feedback",
+  {
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    fingerprint: text("fingerprint").notNull(),
+    verdict: text("verdict", { enum: ["correct", "not_relevant", "false_positive"] })
+      .$type<FeedbackVerdict>()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.projectId, t.fingerprint] })],
 );

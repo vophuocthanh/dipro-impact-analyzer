@@ -9,6 +9,9 @@ import {
   CreateAnalysisBody,
   CreateProjectBody,
   DiffBody,
+  FeedbackBody,
+  FileDiffQuery,
+  SourceQuery,
   GraphQuery,
   ImpactsQuery,
   ListAnalysesQuery,
@@ -22,12 +25,14 @@ import {
   AnalysisStatusResponseSchema,
   CreateAnalysisResponseSchema,
   ErrorResponseSchema,
+  FileDiffResponseSchema,
+  SourceResponseSchema,
   GraphResponseSchema,
   ImpactsResponseSchema,
   ProjectRecordSchema,
 } from "./responses.ts";
 
-type Method = "get" | "post" | "patch" | "delete";
+type Method = "get" | "post" | "put" | "patch" | "delete";
 export interface RouteDoc {
   method: Method;
   /** Fastify style, relative to API_PREFIX: `/projects/:id`. */
@@ -212,10 +217,38 @@ export const ROUTES: RouteDoc[] = [
   },
   {
     method: "get",
+    path: "/analyses/:id/source",
+    tag: "Analyses",
+    summary: "Lines of a file as the run saw it (evidence snippets)",
+    description:
+      "Read from the run's head commit, or the working tree. Only files the result names; secret files (`.env*`, keys) are refused. At most 400 lines.",
+    query: SourceQuery,
+    response: SourceResponseSchema,
+  },
+  {
+    method: "get",
+    path: "/analyses/:id/diff",
+    tag: "Analyses",
+    summary: "Unified diff of one changed file",
+    query: FileDiffQuery,
+    response: FileDiffResponseSchema,
+  },
+  {
+    method: "get",
     path: "/analyses/:id/tests",
     tag: "Analyses",
     summary: "Related tests and untested changed symbols",
     response: obj("{ relatedTests: RelatedTest[], untestedSymbols: string[] }"),
+  },
+
+  {
+    method: "put",
+    path: "/projects/:id/feedback/:fingerprint",
+    tag: "Projects",
+    summary: "Mark a finding correct, not relevant or false positive",
+    description: "Kept per project and fingerprint, so the same finding in a later run shows it again.",
+    body: FeedbackBody,
+    response: obj("{ fingerprint, feedback }"),
   },
 
   // M05 graph
@@ -263,7 +296,11 @@ export const ROUTES: RouteDoc[] = [
   },
 ];
 
-const PARAMS: Record<string, string> = { ...ProjectId, nodeId: "Symbol id, URL-encoded" };
+const PARAMS: Record<string, string> = {
+  ...ProjectId,
+  nodeId: "Symbol id, URL-encoded",
+  fingerprint: "Finding fingerprint from GET /analyses/:id/impacts",
+};
 const ERRORS: Record<number, string> = {
   400: "Invalid input (field-level `issues`) or unknown git ref",
   401: "Missing or wrong bearer token",
@@ -323,7 +360,8 @@ export function openApiDocument(info: { version: string; serverUrl?: string }) {
             ? { description: r.response.describe, content: { [r.response.media]: { schema: { type: "string" } } } }
             : { description: r.response.describe, content: { "application/json": { schema: {} } } };
     const errorCodes = [400, 404, ...(r.public ? [] : [401])];
-    if (r.path === "/projects" && r.method === "post") errorCodes.push(403);
+    if ((r.path === "/projects" && r.method === "post") || r.path.endsWith("/source") || r.path.endsWith("/diff"))
+      errorCodes.push(403);
     if (r.method === "post" && r.path.endsWith("/analyses")) errorCodes.push(503);
     if (r.path.endsWith("/cancel") || r.path.endsWith("/result") || r.path.endsWith("/report")) errorCodes.push(409);
     const errorRef = schemaOf(ErrorResponseSchema, "output");

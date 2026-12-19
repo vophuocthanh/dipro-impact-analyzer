@@ -284,6 +284,17 @@ snapshot ở cache đĩa thay vì bảng blob; `changed_symbols`/`finding_feedba
 | P4.7 | Diff viewer (M02.4) bằng react-diff-view                                                                                                    |                                        |
 | P4.8 | Feedback trên finding (M07.5 dạng tối thiểu: Correct / Not relevant / False positive)                                                       | Feedback giữ qua các run (fingerprint) |
 
+**Trạng thái Phase 4 (2026-12-19): xong**, branch `feature/phase-4-dashboard`. Quyết định ở [ADR-010](../adr/ADR-010-dashboard.md).
+
+- P4.1: Next.js 16 + Tailwind 4 + TanStack Query, thư mục theo feature. Không dùng shadcn/ui (Tailwind + HTML gốc). Token API chỉ nằm ở proxy phía server.
+- P4.2–P4.3: danh sách dự án, thêm dự án, tạo phân tích (hai nhánh hoặc thay đổi chưa commit), tiến độ qua SSE, vị trí hàng đợi, hủy. Nhánh mặc định bỏ qua nhánh trùng commit (ví dụ `origin/dev` cạnh `dev`).
+- P4.4: Tổng quan gồm số liệu, symbol thay đổi kèm phân loại, route, test, và giới hạn phân tích.
+- P4.5: Impact Explorer nhóm theo route → component → hook → còn lại, lọc trực tiếp/gián tiếp, chuỗi ảnh hưởng có `file:line` ở từng bước, snippet tải từ git khi cần.
+- P4.6: React Flow, 1–3 bước, tối đa 300 node, đánh dấu chỗ thay đổi và bị ảnh hưởng, tìm đường giữa 2 node.
+- P4.7: react-diff-view, một cột hoặc hai cột.
+- P4.8: feedback Đúng / Không quan trọng / Báo sai, lưu theo fingerprint và giữ qua các lần phân tích (có test).
+- E2E Playwright cho luồng chính chạy trong CI. Đã thử trên repo english: kiểm tra giao diện qua ảnh chụp ở 1440px và 390px.
+
 ### ⛳ Gate V1 — Pilot nội bộ (1 tuần)
 
 - Chạy trên **20–30 PR thật** của 1–2 dự án (D5). Dev làm PR gán nhãn "thực sự bị ảnh hưởng" làm ground truth.

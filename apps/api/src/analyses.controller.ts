@@ -2,7 +2,15 @@ import { Controller, Get, HttpCode, Inject, Param, Post, Query, Res } from "@nes
 import type { FastifyReply } from "fastify";
 import { toMarkdown } from "@dipro/analysis-engine";
 import type { AnalysisEvents, Services } from "@dipro/application";
-import { API_PREFIX, type AnalysisStatusResponse, ImpactsQuery } from "@dipro/contracts";
+import {
+  API_PREFIX,
+  type AnalysisStatusResponse,
+  FileDiffQuery,
+  type FileDiffResponse,
+  ImpactsQuery,
+  SourceQuery,
+  type SourceResponse,
+} from "@dipro/contracts";
 import type { AnalysisEvent, AnalysisStatus } from "@dipro/domain";
 import type { ApiConfig } from "./config.ts";
 import { parse } from "./http.ts";
@@ -55,6 +63,16 @@ export class AnalysesController {
   @Get(":id/impacts")
   impacts(@Param("id") id: string, @Query() q: unknown) {
     return this.svc.getImpacts(id, parse(ImpactsQuery, q));
+  }
+
+  @Get(":id/source")
+  source(@Param("id") id: string, @Query() q: unknown): Promise<SourceResponse> {
+    return this.svc.getSource(id, parse(SourceQuery, q));
+  }
+
+  @Get(":id/diff")
+  diff(@Param("id") id: string, @Query() q: unknown): Promise<FileDiffResponse> {
+    return this.svc.getFileDiff(id, parse(FileDiffQuery, q).path);
   }
 
   @Get(":id/tests")
