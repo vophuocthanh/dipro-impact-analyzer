@@ -49,7 +49,8 @@ writeFileSync(
       description: "DIPRO Impact Analyzer CLI: evidence-based change impact for TS/JS projects, locally and in CI",
       type: "module",
       bin: { "dipro-impact": "index.js" },
-      files: ["index.js", "ci.md"],
+      license: "MIT",
+      files: ["index.js", "ci.md", "LICENSE"],
       engines: json(join(root, "package.json")).engines,
       dependencies: Object.fromEntries(Object.entries(deps).sort()),
     },
@@ -58,6 +59,7 @@ writeFileSync(
   ) + "\n",
 );
 copyFileSync(join(root, "docs", "ci.md"), join(out, "ci.md"));
+copyFileSync(join(root, "LICENSE"), join(out, "LICENSE"));
 execFileSync("npm", ["pack", "--pack-destination", join(cli, "dist")], {
   cwd: out,
   stdio: ["ignore", "ignore", "inherit"],
