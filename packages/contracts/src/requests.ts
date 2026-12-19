@@ -5,6 +5,8 @@
 import { z } from "zod";
 import type {
   AiInsights,
+  ProjectTrends,
+  RunComparison,
   AffectedRoute,
   AffectedState,
   AnalysisRecord,
@@ -57,6 +59,8 @@ const KIND = z.enum(["imports", "calls", "renders", "uses_hook", "type_ref", "im
 
 export const CommitsQuery = z.object({ ref: Ref.default("HEAD"), limit: int(1, 200, 50) });
 export const ListAnalysesQuery = z.object({ limit: int(1, 200, 50) });
+export const CompareQuery = z.object({ with: z.uuid() }).strict();
+export const TrendsQuery = z.object({ runs: int(2, 100, 20) });
 export const ImpactsQuery = z.object({
   offset: int(0, 1_000_000, 0),
   limit: int(1, 500, 100),
@@ -169,6 +173,11 @@ export interface RisksResponse {
 export interface StateResponse {
   affectedState: AffectedState[];
 }
+export interface CompareResponse extends RunComparison {
+  earlier: AnalysisRecord;
+  later: AnalysisRecord;
+}
+export type TrendsResponse = ProjectTrends;
 export interface InsightsResponse {
   /** False when the API runs without AI (DIPRO_AI unset): generating returns 503. */
   enabled: boolean;

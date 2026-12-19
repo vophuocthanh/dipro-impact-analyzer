@@ -1,8 +1,10 @@
 #!/usr/bin/env -S npx tsx
-import { mkdir, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { Command, InvalidArgumentError } from "commander";
 import type { StoragePort } from "@dipro/application";
+import type { RiskLevel } from "@dipro/domain";
+import { ciSummary, detectCi, risksAtLeast, upsertComment } from "./ci.ts";
 import {
   analyze,
   formatProfile,
@@ -76,6 +78,84 @@ program
         const { saveAnalysis } = await import("@dipro/application");
         const id = await withStorage((s) => saveAnalysis(s, result, { redactSource: !keep }));
         process.stderr.write(`Saved analysis run ${id}${keep ? "" : " (source redacted)"}\n`);
+      }
+    },
+  );
+
+program
+  .command("ci")
+  .description(
+    "Analyze a pull/merge request in GitHub Actions or GitLab CI: report file, job summary, optional PR/MR comment",
+  )
+  .option("-p, --project <path>", "project directory (can be a subfolder of a monorepo)", ".")
+  .option("-b, --base <ref>", "base ref; default from the CI (origin/$GITHUB_BASE_REF, CI_MERGE_REQUEST_DIFF_BASE_SHA)")
+  .option("-H, --head <ref>", "head ref; default HEAD / CI_COMMIT_SHA")
+  .option("-o, --out <file>", "full Markdown report", "dipro-impact-report.md")
+  .option("--json <file>", "also write the full result as JSON")
+  .option(
+    "--comment",
+    "post or update one comment on the PR/MR (GITHUB_TOKEN with pull-requests: write, or GITLAB_TOKEN with api scope)",
+  )
+  .option("--fail-on <level>", "exit 1 when a risk is at or above this level: high | medium | low")
+  .action(
+    async (opts: {
+      project: string;
+      base?: string;
+      head?: string;
+      out: string;
+      json?: string;
+      comment?: boolean;
+      failOn?: string;
+    }) => {
+      if (opts.failOn && !["high", "medium", "low"].includes(opts.failOn))
+        throw new InvalidArgumentError("--fail-on must be high, medium or low");
+      const event = process.env.GITHUB_EVENT_PATH
+        ? JSON.parse(await readFile(process.env.GITHUB_EVENT_PATH, "utf8").catch(() => "{}"))
+        : undefined;
+      const ctx = detectCi(process.env, { base: opts.base, head: opts.head, event });
+      process.stderr.write(`${ctx.provider}: ${ctx.base} → ${ctx.head}\n`);
+      const result = await analyze({
+        projectPath: userPath(opts.project),
+        base: ctx.base,
+        head: ctx.head,
+        onProgress: (stage) => process.stderr.write(`• ${stage}\n`),
+      });
+      const write = async (file: string, text: string) => {
+        const path = userPath(file);
+        await mkdir(dirname(path), { recursive: true });
+        await writeFile(path, text);
+        process.stderr.write(`Wrote ${path}\n`);
+      };
+      await write(opts.out, toMarkdown(result));
+      if (opts.json) await write(opts.json, JSON.stringify(result, null, 2));
+      const summary = ciSummary(result);
+      process.stdout.write(summary + "\n");
+      if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, summary + "\n");
+
+      if (opts.comment) {
+        const token = ctx.provider === "gitlab" ? process.env.GITLAB_TOKEN : process.env.GITHUB_TOKEN;
+        if (!ctx.target) process.stderr.write("--comment ignored: no pull/merge request in this pipeline\n");
+        else if (!token) {
+          process.stderr.write(
+            `--comment: ${ctx.provider === "gitlab" ? "GITLAB_TOKEN" : "GITHUB_TOKEN"} is not set\n`,
+          );
+          process.exitCode = 1;
+        } else {
+          try {
+            const url = await upsertComment(ctx.target, token, summary);
+            process.stderr.write(`Comment ${url ?? "posted"}\n`);
+          } catch (e) {
+            process.stderr.write(`--comment failed: ${e instanceof Error ? e.message : String(e)}\n`);
+            process.exitCode = 1;
+          }
+        }
+      }
+      if (opts.failOn) {
+        const hits = risksAtLeast(result, opts.failOn as RiskLevel);
+        if (hits.length) {
+          process.stderr.write(`${hits.length} risk(s) at or above ${opts.failOn}: failing (--fail-on)\n`);
+          process.exitCode = 1;
+        }
       }
     },
   );

@@ -4,6 +4,7 @@ import { expect, test } from "@playwright/test";
 test.skip(!process.env.DIPRO_TEST_DATABASE_URL, "needs DIPRO_TEST_DATABASE_URL");
 
 test("add a project, analyze a branch, follow the impact to its evidence", async ({ page }) => {
+  test.setTimeout(180_000); // two analyses in one flow
   const repo = join(process.env.DIPRO_E2E_ROOT!, "shop");
 
   // M01: register the repository.
@@ -121,4 +122,20 @@ test("add a project, analyze a branch, follow the impact to its evidence", async
   // P4.6: the graph around the changed symbol.
   await page.getByRole("link", { name: "Đồ thị phụ thuộc" }).click();
   await expect(page.locator(".react-flow__node").filter({ hasText: "Cart" })).toBeVisible({ timeout: 60_000 });
+
+  // Phase 7: a second run with nothing changed (main ← main), then compare the two from the project page.
+  await page.getByRole("main").getByRole("link", { name: "shop", exact: true }).click();
+  await page.getByLabel("Nhánh thay đổi").selectOption("main");
+  await page.getByRole("button", { name: "Bắt đầu phân tích" }).click();
+  await expect(page.getByText("Hoàn tất")).toBeVisible({ timeout: 60_000 });
+  await page.getByRole("main").getByRole("link", { name: "shop", exact: true }).click();
+  const boxes = page.getByRole("checkbox", { name: /để so sánh/ });
+  await expect(boxes).toHaveCount(2);
+  await boxes.first().check();
+  await boxes.last().check();
+  await page.getByRole("link", { name: "So sánh 2 lần đã chọn" }).click();
+  const affected = page.getByRole("region", { name: "Vùng ảnh hưởng" });
+  await expect(affected).toContainText("Cart");
+  await expect(affected.getByRole("heading", { name: /Không còn/ })).toHaveText("Không còn 2"); // Cart and the Checkout page
+  await expect(page.getByRole("region", { name: "Route bị ảnh hưởng" })).toContainText("/checkout");
 });
