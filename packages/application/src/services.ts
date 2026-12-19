@@ -11,7 +11,7 @@ import {
 import { AppError, notFound } from "./errors.ts";
 import type { AnalysisEvents } from "./events.ts";
 import { findPath, queryGraph } from "./graph-query.ts";
-import type { AnalyzerPort, JobRunnerPort, RepositoryPort, StoragePort } from "./ports.ts";
+import type { AiPort, AnalyzerPort, JobRunnerPort, RepositoryPort, StoragePort } from "./ports.ts";
 import { redactSource } from "./save-analysis.ts";
 
 export interface ServiceDeps {
@@ -24,6 +24,8 @@ export interface ServiceDeps {
   allowedRoots: string[];
   /** Waiting analyses beyond this are refused (503) instead of piling up. */
   maxQueue?: number;
+  /** Unset = AI off. */
+  ai?: AiPort;
 }
 
 export const GRAPH_MAX_NODES = 500;
@@ -249,6 +251,32 @@ export function createServices(d: ServiceDeps) {
     async getRisks(id: string) {
       const r = await result(id);
       return { risks: r.risks ?? [], hotspots: r.hotspots ?? [], scoreNote: RISK_SCORE_NOTE };
+    },
+    /** Phase 6: stored insights, and whether AI can generate them. */
+    async getInsights(id: string) {
+      const r = await result(id);
+      return {
+        enabled: !!d.ai,
+        provider: d.ai?.provider ?? null,
+        model: d.ai?.model ?? null,
+        insights: r.ai ?? null,
+      };
+    },
+    /** P6.4: generates (or reuses the cached) insights and stores them with the run. */
+    async generateInsights(id: string, signal?: AbortSignal) {
+      if (!d.ai) throw new AppError("unavailable", "AI is turned off (set DIPRO_AI=claude to turn it on)");
+      const rec = await run(id);
+      const res = await result(id);
+      const p = await project(rec.projectId);
+      const sendSource = p.config?.redactSource === false;
+      const { insights, cached } = await d.ai.insights({
+        result: res,
+        sendSource,
+        readFile: (commit, file) => (isSecretPath(file) ? Promise.resolve(null) : repo.readFile(p.path, commit, file)),
+        signal,
+      });
+      await storage.setRunInsights(id, insights);
+      return { insights, cached };
     },
     /** M06.5 */
     async getState(id: string) {

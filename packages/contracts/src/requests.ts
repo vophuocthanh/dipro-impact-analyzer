@@ -4,6 +4,7 @@
  */
 import { z } from "zod";
 import type {
+  AiInsights,
   AffectedRoute,
   AffectedState,
   AnalysisRecord,
@@ -168,6 +169,20 @@ export interface RisksResponse {
 export interface StateResponse {
   affectedState: AffectedState[];
 }
+export interface InsightsResponse {
+  /** False when the API runs without AI (DIPRO_AI unset): generating returns 503. */
+  enabled: boolean;
+  provider: string | null;
+  model: string | null;
+  /** Null until generated. Every claim cites evidence from the analysis; label "AI-inferred". */
+  insights: AiInsights | null;
+}
+export interface GenerateInsightsResponse {
+  insights: AiInsights;
+  /** True when the same input was answered before: no tokens spent. */
+  cached: boolean;
+}
+export const TestPlanQuery = z.object({ format: z.enum(["md", "csv"]).default("md") }).strict();
 export interface GraphResponse {
   commit: string;
   nodes: CodeSymbol[];

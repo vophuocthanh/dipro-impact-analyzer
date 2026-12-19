@@ -7,9 +7,11 @@
     "bench": "tsx src/run.ts",
     "oracle": "tsx src/oracle.ts",
     "pilot": "tsx src/pilot.ts",
-    "pilot:score": "tsx src/pilot-score.ts"
+    "pilot:score": "tsx src/pilot-score.ts",
+    "ai-eval": "tsx src/ai-eval.ts"
   },
   "dependencies": {
+    "@dipro/ai-engine": "workspace:*",
     "@dipro/analysis-engine": "workspace:*",
     "@dipro/domain": "workspace:*",
     "ts-morph": "^27"

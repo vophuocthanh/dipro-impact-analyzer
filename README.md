@@ -113,6 +113,17 @@ Confidence: `1.0` = TypeChecker-resolved; `0.8` = literal dynamic `import()`/`re
 
 - API: `GET /analyses/:id/risks`, `/state`; `/tests` now includes the project's test inventory by kind (unit, component, integration, e2e, api). Dashboard: _Rủi ro_ tab (Risk Center).
 
+## AI insights (Phase 6)
+
+Off by default; everything above works without it. To turn it on, sign in once (`ant auth login`, or set `ANTHROPIC_API_KEY`) and start the API with `DIPRO_AI=claude` (optional: `DIPRO_AI_MODEL`, `DIPRO_AI_EFFORT`, `DIPRO_AI_LANGUAGE`, default Vietnamese).
+
+- One structured call per analysis: change summary, behavior changes, regression test scenarios, review checklist, review comment drafts (shown only, never posted). All labelled **AI-inferred**.
+- Every claim cites evidence ids from the analysis; claims citing anything else are dropped and counted ([ADR-013](docs/adr/ADR-013-ai-insights.md)).
+- Sent: file paths, symbol names, change kinds, categories, risks. Code only when the project sets `redactSource: false`; `.env`/key files and lines that look like secrets never.
+- Cached by (model, prompt version, input): asking again costs nothing.
+- API: `GET|POST /analyses/:id/insights`, `GET /analyses/:id/test-plan?format=md|csv`. Dashboard: _AI & kế hoạch test_ tab.
+- Eval: `pnpm --filter @dipro/benchmarks ai-eval` (real calls, costs tokens; `-- --fake` checks the harness only).
+
 ## Not yet built (per roadmap)
 
-AI layer (Phase 6), risk feedback, field-level state impact.
+Risk feedback, field-level state impact, OpenAI provider, Team platform (Phase 7).

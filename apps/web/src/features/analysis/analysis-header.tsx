@@ -9,6 +9,7 @@ const TABS = [
   ["", "Tổng quan"],
   ["/impacts", "Ảnh hưởng"],
   ["/risks", "Rủi ro"],
+  ["/insights", "AI & kế hoạch test"],
   ["/graph", "Đồ thị phụ thuộc"],
   ["/diff", "Diff"],
 ] as const;

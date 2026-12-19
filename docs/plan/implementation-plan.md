@@ -19,9 +19,9 @@ Ký hiệu: ✅ xong · 🟡 xong một phần (lý do ghi ở phase) · ⬜ ch�
 | P3 Backend API            | ✅         | `feature/phase-3-api`                    | P3.6 🟡: snapshot ở cache đĩa, chưa có bảng `changed_symbols` |
 | P4 Dashboard V1           | ✅         | `feature/phase-4-dashboard`              |                                                               |
 | Gate V1                   | ✅ Đạt     | `feature/gate-v1-pilot`                  | Còn chờ dev xác nhận nhãn trong `benchmarks/pilot/sheets/`    |
-| P5 State/Test/Risk        | ✅         | `feature/phase-5-state-test-risk`        | Chưa push                                                     |
-| P6 AI layer               | ⬜         |                                          | Việc tiếp theo                                                |
-| P7 Team platform          | ⬜         |                                          | Lên kế hoạch sau Gate V2                                      |
+| P5 State/Test/Risk        | ✅         | `feature/phase-5-state-test-risk`        | Đã merge vào `dev`                                            |
+| P6 AI layer               | ✅         | `feature/phase-6-ai-layer`               | P6.7 🟡: eval thật chờ credential + QA chấm                   |
+| P7 Team platform          | ⬜         |                                          | Lên kế hoạch sau Gate V2 (cần eval P6.7)                      |
 
 ## 1. Hiện trạng so với plan gốc
 
@@ -349,17 +349,27 @@ snapshot ở cache đĩa thay vì bảng blob; `changed_symbols`/`finding_feedba
 - Chưa có feedback cho risk (M07.5).
 - Chưa có luật cho các nhóm Concurrency, Performance, Error handling.
 
-### Phase 6 — V2: AI layer (2,5 tuần) — ⬜ Chưa làm
+### Phase 6 — V2: AI layer (2,5 tuần) — ✅ Xong, chờ chạy eval thật (P6.7 🟡)
 
 | Task    | Mô tả                                                                                                                                                                            | AC                                         |
 | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| ⬜ P6.1 | `ai-engine`: `AIProvider.generateStructured` + `ClaudeProvider`; model cấu hình được; timeout/retry/rate limit; token budget                                                     | Hệ thống chạy đầy đủ khi tắt AI            |
-| ⬜ P6.2 | Context builder: chỉ gửi changed symbols + paths + snippet đã lọc; **chặn `.env`, secrets (regex + entropy)**; tôn trọng `redactSource` (không gửi source nếu khách chưa đồng ý) | Test: file `.env` không bao giờ vào prompt |
-| ⬜ P6.3 | Validator: Zod + **mọi evidence ID / file / line phải tồn tại trong input**, nếu sai thì reject                                                                                  | Test hallucinated evidence bị loại         |
-| ⬜ P6.4 | Pipelines: Change summary + logic change explanation (M03.4/M03.5), Regression test scenarios (M09.4), Review checklist (M10.5), comment draft (M10.6, chỉ hiển thị, không post) | Output mang nhãn "AI-inferred"             |
-| ⬜ P6.5 | Cache theo `(model, promptVersion, inputHash)`                                                                                                                                   | Chạy lại không tốn token                   |
-| ⬜ P6.6 | Test Planner (M11.6) + export                                                                                                                                                    |                                            |
-| ⬜ P6.7 | Eval AI: bộ 20 case, đo tỉ lệ claim không evidence, đánh giá test scenario bởi QA                                                                                                | Ngưỡng §5.3                                |
+| ✅ P6.1 | `ai-engine`: `AIProvider.generateStructured` + `ClaudeProvider`; model cấu hình được; timeout/retry/rate limit; token budget                                                     | Hệ thống chạy đầy đủ khi tắt AI            |
+| ✅ P6.2 | Context builder: chỉ gửi changed symbols + paths + snippet đã lọc; **chặn `.env`, secrets (regex + entropy)**; tôn trọng `redactSource` (không gửi source nếu khách chưa đồng ý) | Test: file `.env` không bao giờ vào prompt |
+| ✅ P6.3 | Validator: Zod + **mọi evidence ID / file / line phải tồn tại trong input**, nếu sai thì reject                                                                                  | Test hallucinated evidence bị loại         |
+| ✅ P6.4 | Pipelines: Change summary + logic change explanation (M03.4/M03.5), Regression test scenarios (M09.4), Review checklist (M10.5), comment draft (M10.6, chỉ hiển thị, không post) | Output mang nhãn "AI-inferred"             |
+| ✅ P6.5 | Cache theo `(model, promptVersion, inputHash)`                                                                                                                                   | Chạy lại không tốn token                   |
+| ✅ P6.6 | Test Planner (M11.6) + export                                                                                                                                                    |                                            |
+| 🟡 P6.7 | Eval AI: bộ 20 case, đo tỉ lệ claim không evidence, đánh giá test scenario bởi QA                                                                                                | Ngưỡng §5.3                                |
+
+**Trạng thái Phase 6 (2026-12-19): đã làm P6.1–P6.6** ([ADR-013](../adr/ADR-013-ai-insights.md)), branch `feature/phase-6-ai-layer`.
+
+- P6.1: package `ai-engine`, `ClaudeProvider` dùng SDK chính thức. Model và effort cấu hình được qua env; có timeout, retry, giới hạn số lần gọi cùng lúc và ngân sách đầu vào. AI tắt theo mặc định (`DIPRO_AI=claude` để bật); khi tắt, mọi chức năng khác vẫn chạy, e2e có kiểm tra điều này.
+- P6.2: mặc định không gửi code. Code chỉ được gửi khi dự án đặt `redactSource: false`. File `.env` và key bị bỏ hẳn; dòng trông giống secret bị thay bằng `[REDACTED]`. Có test cho cả hai.
+- P6.3: nhận định trích dẫn id bằng chứng không có trong input thì bị loại và được đếm. Comment phải nằm trong vùng code của bằng chứng được trích dẫn.
+- P6.4: một lần gọi tạo đủ tóm tắt, thay đổi hành vi, kịch bản test, checklist và comment draft (chỉ hiển thị, không post). Tất cả mang nhãn "AI-inferred".
+- P6.5: cache theo `(provider, model, PROMPT_VERSION, input)`; có test xác nhận gọi lần hai không tốn token.
+- P6.6: tab "AI & kế hoạch test", xuất kế hoạch test ra Markdown/CSV.
+- P6.7 🟡: harness eval (`pnpm --filter @dipro/benchmarks ai-eval`) đã chạy được với provider giả trên 20 case. **Chưa chạy với Claude thật** vì máy chưa có credential và việc này tốn token. QA chưa chấm kịch bản test.
 
 ### Phase 7 — V3: Team platform (≥ 4 tuần, lên kế hoạch chi tiết sau Gate V2)
 

@@ -3,6 +3,7 @@ import type { AnalysisResult, CodeSymbol, DependencyEdge } from "@dipro/domain";
 import {
   AnalysisEvents,
   type AnalysisEvent,
+  type AiPort,
   type AnalyzerPort,
   createServices,
   InProcessJobRunner,
@@ -48,7 +49,7 @@ const RESULT = {
   untestedSymbols: [],
 } as unknown as AnalysisResult;
 
-function setup(analyze: AnalyzerPort["analyze"] = async () => RESULT, maxQueue?: number) {
+function setup(analyze: AnalyzerPort["analyze"] = async () => RESULT, maxQueue?: number, ai?: AiPort) {
   const mem = memoryStorage();
   const jobs = new InProcessJobRunner(1);
   const events = new AnalysisEvents();
@@ -73,6 +74,7 @@ function setup(analyze: AnalyzerPort["analyze"] = async () => RESULT, maxQueue?:
     events,
     allowedRoots: ["/home/me"],
     maxQueue,
+    ai,
     repo: {
       realDir: async (p) => real.get(p) ?? null,
       isGitRepo: async () => true,
@@ -298,5 +300,49 @@ describe("graph query (P3.7)", () => {
     expect(small.nodes.length).toBe(5);
     expect(small.edges.every((e) => small.nodes.some((n) => n.id === e.from))).toBe(true);
     expect((await svc.path(p.id, "n3", "hub", "HEAD")).path).toEqual(["n3", "hub"]);
+  });
+});
+
+describe("AI insights (P6.1, P6.2)", () => {
+  function fakeAi() {
+    const seen: { sendSource: boolean; reads: (string | null)[] }[] = [];
+    const ai: AiPort = {
+      provider: "fake",
+      model: "fake-1",
+      async insights(req) {
+        const reads = [await req.readFile("h", "a.ts"), await req.readFile("h", ".env")];
+        seen.push({ sendSource: req.sendSource, reads });
+        return {
+          cached: false,
+          insights: { label: "AI-inferred", summary: "s", testScenarios: [] } as never,
+        };
+      },
+    };
+    return { ai, seen };
+  }
+
+  it("keeps working with AI off, and says so", async () => {
+    const { svc, jobs } = setup(async () => RESULT);
+    const p = await svc.registerProject("/home/me/repo");
+    const run = await svc.startAnalysis(p.id, { base: "main", head: "feature" });
+    await jobs.idle();
+    expect(await svc.getInsights(run.id)).toEqual({ enabled: false, provider: null, model: null, insights: null });
+    await expect(svc.generateInsights(run.id)).rejects.toMatchObject({ code: "unavailable" });
+  });
+
+  it("sends no source unless the project opted out of redaction, never reads secrets, stores the result", async () => {
+    const { ai, seen } = fakeAi();
+    const { svc, jobs } = setup(async () => RESULT, undefined, ai);
+    const p = await svc.registerProject("/home/me/repo");
+    const run = await svc.startAnalysis(p.id, { base: "main", head: "feature" });
+    await jobs.idle();
+    await svc.generateInsights(run.id);
+    expect(seen[0]!.sendSource).toBe(false);
+    expect(seen[0]!.reads[1]).toBeNull();
+    expect((await svc.getInsights(run.id)).insights).toMatchObject({ label: "AI-inferred", summary: "s" });
+
+    await svc.updateProject(p.id, { config: { redactSource: false } });
+    await svc.generateInsights(run.id);
+    expect(seen[1]!.sendSource).toBe(true);
   });
 });

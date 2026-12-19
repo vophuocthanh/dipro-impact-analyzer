@@ -59,6 +59,7 @@ describe.skipIf(!DB)("API e2e (P3.3–P3.8)", () => {
       concurrency: 1,
       maxQueue: 20,
       databaseUrl: DB!,
+      ai: null,
     }));
     await app.getHttpAdapter().getInstance().ready();
   });

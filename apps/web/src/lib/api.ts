@@ -7,8 +7,10 @@ import type {
   FeedbackBody,
   FeedbackResponse,
   FileDiffResponse,
+  GenerateInsightsResponse,
   GraphResponse,
   ImpactsResponse,
+  InsightsResponse,
   RisksResponse,
   SourceResponse,
   TestsResponse,
@@ -71,6 +73,10 @@ export const api = {
   impacts: (id: string) => call<ImpactsResponse>("GET", `/analyses/${id}/impacts${q({ limit: 500 })}`),
   tests: (id: string) => call<TestsResponse>("GET", `/analyses/${id}/tests`),
   risks: (id: string) => call<RisksResponse>("GET", `/analyses/${id}/risks`),
+  insights: (id: string) => call<InsightsResponse>("GET", `/analyses/${id}/insights`),
+  generateInsights: (id: string) => call<GenerateInsightsResponse>("POST", `/analyses/${id}/insights`),
+  /** Same-origin download link (the proxy adds the token). */
+  testPlanUrl: (id: string, format: "md" | "csv") => `/api/v1/analyses/${id}/test-plan${q({ format })}`,
   source: (id: string, path: string, from: number, to: number) =>
     call<SourceResponse>("GET", `/analyses/${id}/source${q({ path, from, to })}`),
   fileDiff: (id: string, path: string) => call<FileDiffResponse>("GET", `/analyses/${id}/diff${q({ path })}`),

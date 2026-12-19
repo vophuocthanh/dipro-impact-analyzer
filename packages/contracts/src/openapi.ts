@@ -12,6 +12,7 @@ import {
   FeedbackBody,
   FileDiffQuery,
   SourceQuery,
+  TestPlanQuery,
   GraphQuery,
   ImpactsQuery,
   ListAnalysesQuery,
@@ -37,7 +38,7 @@ export interface RouteDoc {
   method: Method;
   /** Fastify style, relative to API_PREFIX: `/projects/:id`. */
   path: string;
-  tag: "System" | "Projects" | "Analyses" | "Graph";
+  tag: "System" | "Projects" | "Analyses" | "Graph" | "AI";
   summary: string;
   description?: string;
   query?: z.ZodObject;
@@ -251,6 +252,30 @@ export const ROUTES: RouteDoc[] = [
   },
   {
     method: "get",
+    path: "/analyses/:id/insights",
+    tag: "AI",
+    summary: "AI insights stored with the run (null until generated), and whether AI is on",
+    response: obj("{ enabled: boolean, provider: string | null, model: string | null, insights: AiInsights | null }"),
+  },
+  {
+    method: "post",
+    path: "/analyses/:id/insights",
+    tag: "AI",
+    summary: "Generate AI insights: change summary, behavior changes, test scenarios, review checklist, comment drafts",
+    description:
+      "Labelled AI-inferred. Claims whose evidence ids are not in the input are dropped (counted in `claims.rejected`). Source code is sent only when the project's `redactSource` is false; `.env` and lines that look like secrets never are. Cached by (model, prompt version, input). 503 when AI is off.",
+    response: obj("{ insights: AiInsights, cached: boolean }"),
+  },
+  {
+    method: "get",
+    path: "/analyses/:id/test-plan",
+    tag: "AI",
+    summary: "Test plan export (M11.6) from the stored AI insights",
+    query: TestPlanQuery,
+    response: { media: "text/markdown", describe: "Markdown (`format=md`, default) or CSV (`format=csv`, text/csv)" },
+  },
+  {
+    method: "get",
     path: "/analyses/:id/state",
     tag: "Analyses",
     summary: "Shared state (Redux slice, Zustand store, React context, query key) the change writes, and its readers",
@@ -417,6 +442,7 @@ export function openApiDocument(info: { version: string; serverUrl?: string }) {
       { name: "Projects", description: "M01/M02: repositories, refs, diff" },
       { name: "Analyses", description: "M03/M06: impact analysis runs" },
       { name: "Graph", description: "M05: dependency graph queries" },
+      { name: "AI", description: "Phase 6: AI-inferred insights, opt-in (DIPRO_AI), every claim tied to evidence" },
     ],
     security: [{ bearer: [] }],
     components: { securitySchemes: { bearer: { type: "http", scheme: "bearer" } }, schemas: components },

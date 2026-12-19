@@ -11,6 +11,7 @@
     "smoke": "pnpm build && node --input-type=module -e \"await import('./dist/app.js'); console.log('api modules load under plain Node')\""
   },
   "dependencies": {
+    "@dipro/ai-engine": "workspace:*",
     "@dipro/analysis-engine": "workspace:*",
     "@dipro/application": "workspace:*",
     "@dipro/contracts": "workspace:*",

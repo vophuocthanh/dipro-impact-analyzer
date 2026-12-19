@@ -1,4 +1,4 @@
-export type { StoragePort, AnalyzerPort, RepositoryPort, JobRunnerPort, AnalyzeRequest } from "./ports.ts";
+export type { StoragePort, AnalyzerPort, RepositoryPort, JobRunnerPort, AnalyzeRequest, AiPort } from "./ports.ts";
 export type { AnalysisRecord, AnalysisStatus, ProjectRecord } from "@dipro/domain";
 export { saveAnalysis, redactSource, type SaveAnalysisOptions } from "./save-analysis.ts";
 export { AppError } from "./errors.ts";

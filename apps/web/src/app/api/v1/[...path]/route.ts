@@ -37,7 +37,7 @@ async function proxy(req: Request, { params }: { params: Promise<{ path: string[
     });
     // Body streamed through as is (SSE included).
     const out = new Headers();
-    for (const h of ["content-type", "cache-control", "retry-after"]) {
+    for (const h of ["content-type", "cache-control", "retry-after", "content-disposition"]) {
       const v = res.headers.get(h);
       if (v) out.set(h, v);
     }

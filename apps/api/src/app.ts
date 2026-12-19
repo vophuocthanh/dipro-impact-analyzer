@@ -7,6 +7,7 @@ import { API_PREFIX, API_VERSION, openApiDocument } from "@dipro/contracts";
 import swagger from "@fastify/swagger";
 import swaggerUi from "@fastify/swagger-ui";
 import { connect, migrate, postgresStorage } from "@dipro/db";
+import { aiAdapter } from "./ai-adapter.ts";
 import { AnalysesController } from "./analyses.controller.ts";
 import type { ApiConfig } from "./config.ts";
 import { engineAnalyzer, gitRepository } from "./engine-adapter.ts";
@@ -36,6 +37,7 @@ export async function createApp(config: ApiConfig): Promise<{ app: NestFastifyAp
     events,
     allowedRoots: config.allowedRoots,
     maxQueue: config.maxQueue,
+    ai: aiAdapter(config) ?? undefined,
   });
   await services.interruptUnfinished();
 

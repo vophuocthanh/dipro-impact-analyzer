@@ -1,7 +1,8 @@
 import { Controller, Get, HttpCode, Inject, Param, Post, Query, Res } from "@nestjs/common";
 import type { FastifyReply } from "fastify";
 import { toMarkdown } from "@dipro/analysis-engine";
-import type { AnalysisEvents, Services } from "@dipro/application";
+import { testPlanCsv, testPlanMarkdown } from "@dipro/ai-engine";
+import { AppError, type AnalysisEvents, type Services } from "@dipro/application";
 import {
   API_PREFIX,
   type AnalysisStatusResponse,
@@ -10,6 +11,7 @@ import {
   ImpactsQuery,
   SourceQuery,
   type SourceResponse,
+  TestPlanQuery,
 } from "@dipro/contracts";
 import type { AnalysisEvent, AnalysisStatus } from "@dipro/domain";
 import type { ApiConfig } from "./config.ts";
@@ -83,6 +85,29 @@ export class AnalysesController {
   @Get(":id/risks")
   risks(@Param("id") id: string) {
     return this.svc.getRisks(id);
+  }
+
+  @Get(":id/insights")
+  insights(@Param("id") id: string) {
+    return this.svc.getInsights(id);
+  }
+
+  @Post(":id/insights")
+  generateInsights(@Param("id") id: string) {
+    return this.svc.generateInsights(id);
+  }
+
+  @Get(":id/test-plan")
+  async testPlan(@Param("id") id: string, @Query() q: unknown, @Res() reply: FastifyReply) {
+    const { format } = parse(TestPlanQuery, q);
+    const { insights } = await this.svc.getInsights(id);
+    if (!insights) throw new AppError("not_found", "no AI insights for this analysis yet (POST /insights first)");
+    return format === "csv"
+      ? reply
+          .type("text/csv; charset=utf-8")
+          .header("content-disposition", `attachment; filename="test-plan-${id}.csv"`)
+          .send(testPlanCsv(insights))
+      : reply.type("text/markdown; charset=utf-8").send(testPlanMarkdown(insights, `Test plan ${id}`));
   }
 
   @Get(":id/state")

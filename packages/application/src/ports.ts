@@ -1,4 +1,5 @@
 import type {
+  AiInsights,
   AnalysisRecord,
   AnalysisResult,
   ChangedFile,
@@ -38,6 +39,8 @@ export interface StoragePort {
   completeRun(id: string, result: AnalysisResult): Promise<void>;
   getRun(id: string): Promise<AnalysisRecord | null>;
   getRunResult(id: string): Promise<AnalysisResult | null>;
+  /** Stores AI insights inside the run's result (`result.ai`). */
+  setRunInsights(id: string, ai: AiInsights): Promise<void>;
   listRuns(projectId: string, limit: number): Promise<AnalysisRecord[]>;
   /** At startup: runs left pending/running by a previous process become `interrupted`. */
   interruptUnfinished(): Promise<number>;
@@ -83,6 +86,19 @@ export interface RepositoryPort {
   readFile(projectPath: string, commit: string | null, file: string): Promise<string | null>;
   /** Unified diff of one file between commits (`head` null = working tree, untracked files included). */
   fileDiff(projectPath: string, base: string, head: string | null, file: string): Promise<string>;
+}
+
+/** Phase 6 AI layer (ADR-005, ADR-013). Absent when AI is off: everything else keeps working. */
+export interface AiPort {
+  readonly provider: string;
+  readonly model: string;
+  insights(req: {
+    result: AnalysisResult;
+    /** Source code may be sent only when the project opted out of redaction (ADR-004). */
+    sendSource: boolean;
+    readFile: (commit: string | null, file: string) => Promise<string | null>;
+    signal?: AbortSignal;
+  }): Promise<{ insights: AiInsights; cached: boolean }>;
 }
 
 /** Background execution of analyses. */

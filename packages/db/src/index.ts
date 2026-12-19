@@ -1,6 +1,6 @@
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate as runMigrations } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
@@ -174,6 +174,12 @@ export function postgresStorage(db: Db): StoragePort {
       if (!isUuid(id)) return null;
       const [r] = await db.select(runColumns).from(analysisRuns).where(eq(analysisRuns.id, id));
       return r ? toRun(r) : null;
+    },
+    async setRunInsights(id, ai) {
+      await db
+        .update(analysisRuns)
+        .set({ result: sql`jsonb_set(${analysisRuns.result}, '{ai}', ${JSON.stringify(ai)}::jsonb)` })
+        .where(eq(analysisRuns.id, id));
     },
     async getRunResult(id) {
       if (!isUuid(id)) return null;

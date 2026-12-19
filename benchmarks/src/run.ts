@@ -1,10 +1,9 @@
-import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { analyze } from "@dipro/analysis-engine";
 import type { AnalysisResult } from "@dipro/domain";
 import { CASES, type BenchCase } from "./cases.ts";
+import { buildRepo } from "./repo.ts";
 
 /** Plan §5.3, synthetic fixtures. */
 const THRESHOLDS = {
@@ -29,39 +28,6 @@ const score = (expected: string[], actual: string[]): Counts & { missing: string
 };
 const ratio = (num: number, den: number) => (den === 0 ? 1 : num / den);
 const pr = (c: Counts) => ({ p: ratio(c.tp, c.tp + c.fp), r: ratio(c.tp, c.tp + c.fn) });
-
-function buildRepo(c: BenchCase): string {
-  const repo = mkdtempSync(join(tmpdir(), `dipro-bench-${c.name}-`));
-  const git = (...args: string[]) => execFileSync("git", args, { cwd: repo, stdio: "pipe" });
-  const write = (files: Record<string, string | null>) => {
-    for (const [p, content] of Object.entries(files)) {
-      const abs = join(repo, p);
-      if (content === null) rmSync(abs);
-      else {
-        mkdirSync(dirname(abs), { recursive: true });
-        writeFileSync(abs, content);
-      }
-    }
-  };
-  git("init", "-q", "-b", "base");
-  git("config", "user.email", "bench@dipro");
-  git("config", "user.name", "bench");
-  write(c.files);
-  for (const [p, target] of Object.entries(c.symlinks ?? {})) {
-    mkdirSync(dirname(join(repo, p)), { recursive: true });
-    symlinkSync(target, join(repo, p));
-  }
-  git("add", "-A");
-  git("commit", "-qm", "base");
-  if (!c.local) git("checkout", "-qb", "head");
-  for (const [from, to] of c.renames ?? []) git("mv", from, to);
-  write(c.change);
-  if (!c.local) {
-    git("add", "-A");
-    git("commit", "-qm", "head", "--allow-empty");
-  }
-  return repo;
-}
 
 type Scored = ReturnType<typeof score>;
 type CaseResult = { name: string; ms: number; checks: string[]; error?: string } & Record<Metric, Scored>;

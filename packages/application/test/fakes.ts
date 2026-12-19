@@ -70,6 +70,10 @@ export function memoryStorage() {
     },
     getRun: async (id) => runs.get(id) ?? null,
     getRunResult: async (id) => results.get(id) ?? null,
+    async setRunInsights(id, ai) {
+      const r = results.get(id);
+      if (r) results.set(id, { ...r, ai });
+    },
     listRuns: async (projectId) => [...runs.values()].filter((r) => r.projectId === projectId),
     async interruptUnfinished() {
       let k = 0;

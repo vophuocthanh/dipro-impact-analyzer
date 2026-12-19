@@ -58,6 +58,66 @@ test("add a project, analyze a branch, follow the impact to its evidence", async
   await page.getByRole("link", { name: "Diff", exact: true }).click();
   await expect(page.locator(".diff")).toContainText("return a * 2;");
 
+  // P6.1: with AI off (the default), the AI tab says how to turn it on and nothing else breaks.
+  await page.getByRole("link", { name: "AI & kế hoạch test" }).click();
+  await expect(page.getByText("AI đang tắt.")).toBeVisible();
+
+  // P6.4/P6.6: stored insights render with their label, evidence and export links (API response stubbed: no AI here).
+  await page.route("**/api/v1/analyses/*/insights", (route) =>
+    route.fulfill({
+      json: {
+        enabled: true,
+        provider: "claude",
+        model: "claude-opus-5-5",
+        insights: {
+          label: "AI-inferred",
+          provider: "claude",
+          model: "claude-opus-5-5",
+          promptVersion: "insights-v1",
+          generatedAt: new Date().toISOString(),
+          sourceSent: false,
+          summary: "total now doubles its input, so every cart total changes.",
+          summaryEvidence: ["E1"],
+          behaviorChanges: [],
+          testScenarios: [
+            {
+              id: "TC01",
+              title: "Cart shows the doubled total",
+              objective: "o",
+              preconditions: [],
+              steps: ["Open the cart"],
+              expected: "Total is doubled",
+              priority: "high",
+              evidence: ["E1"],
+            },
+          ],
+          checklist: [],
+          commentDrafts: [],
+          evidence: [
+            {
+              id: "E1",
+              kind: "changed_symbol",
+              filePath: "src/lib/price.ts",
+              startLine: 1,
+              endLine: 1,
+              ref: "src/lib/price.ts#total",
+            },
+          ],
+          claims: { total: 3, rejected: 1 },
+          omitted: { budget: 0, secrets: 0 },
+        },
+      },
+    }),
+  );
+  await page.reload();
+  await expect(page.getByText("AI-inferred")).toBeVisible();
+  await expect(page.getByText("Đã loại 1/3 nhận định")).toBeVisible();
+  await page.getByText("Cart shows the doubled total").click();
+  await page.getByRole("button", { name: "src/lib/price.ts:1" }).last().click();
+  await expect(page.getByLabel("src/lib/price.ts, quanh dòng 1").last()).toContainText("return a * 2;");
+  await expect(page.getByRole("link", { name: "CSV" })).toHaveAttribute("href", /test-plan\?format=csv/);
+  await page.unroute("**/api/v1/analyses/*/insights");
+
   // P4.6: the graph around the changed symbol.
   await page.getByRole("link", { name: "Đồ thị phụ thuộc" }).click();
   await expect(page.locator(".react-flow__node").filter({ hasText: "Cart" })).toBeVisible({ timeout: 60_000 });

@@ -62,13 +62,27 @@ export default tseslint.config(
     "analysis-engine must not depend on persistence, HTTP or UI.",
   ),
   forbid(
+    ["packages/ai-engine/**"],
+    ["@dipro/analysis-engine", "@dipro/application", "@dipro/db", "@dipro/api", "@dipro/cli", ...INFRA],
+    "ai-engine gets the analysis as data; it must not reach code, storage, HTTP or UI (ADR-013).",
+  ),
+  forbid(
     ["packages/db/**"],
     ["@dipro/analysis-engine", "@dipro/api", "@dipro/cli", "ts-morph"],
     "db is a storage adapter only.",
   ),
   forbid(
     ["apps/web/src/**"],
-    ["@dipro/analysis-engine", "@dipro/application", "@dipro/db", "@dipro/api", "@dipro/cli", "node:*", "@nestjs/*"],
+    [
+      "@dipro/analysis-engine",
+      "@dipro/ai-engine",
+      "@dipro/application",
+      "@dipro/db",
+      "@dipro/api",
+      "@dipro/cli",
+      "node:*",
+      "@nestjs/*",
+    ],
     "the dashboard talks to the API over HTTP only; it imports types from contracts/domain.",
   ),
   {

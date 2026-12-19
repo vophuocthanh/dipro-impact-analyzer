@@ -17,7 +17,11 @@ export interface ApiConfig {
   /** Waiting analyses beyond this get 503. */
   maxQueue: number;
   databaseUrl: string;
+  /** Phase 6. Off unless DIPRO_AI=claude. */
+  ai: { model?: string; effort?: "low" | "medium" | "high" | "xhigh" | "max"; language: string } | null;
 }
+
+const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
 
 /** Token from DIPRO_TOKEN, else a random one persisted in ~/.dipro/api-token (mode 600) for the dashboard/CLI. */
 function localToken(): string {
@@ -47,5 +51,15 @@ export function loadApiConfig(env = process.env): ApiConfig {
     concurrency: Number(env.DIPRO_CONCURRENCY ?? 2),
     maxQueue: Number(env.DIPRO_MAX_QUEUE ?? 20),
     databaseUrl: env.DATABASE_URL,
+    ai: aiConfig(env),
   };
+}
+
+function aiConfig(env: NodeJS.ProcessEnv): ApiConfig["ai"] {
+  const which = env.DIPRO_AI?.trim().toLowerCase();
+  if (!which || which === "off") return null;
+  if (which !== "claude") throw new Error(`DIPRO_AI=${which}: only "claude" is supported (or "off")`);
+  const effort = env.DIPRO_AI_EFFORT as (typeof EFFORTS)[number] | undefined;
+  if (effort && !EFFORTS.includes(effort)) throw new Error(`DIPRO_AI_EFFORT must be one of ${EFFORTS.join(", ")}`);
+  return { model: env.DIPRO_AI_MODEL || undefined, effort, language: env.DIPRO_AI_LANGUAGE || "Vietnamese" };
 }

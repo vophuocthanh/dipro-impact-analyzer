@@ -263,6 +263,8 @@ export interface AnalysisResult {
   affectedState?: AffectedState[];
   risks?: RiskFinding[];
   hotspots?: ReviewHotspot[];
+  /** Phase 6, generated on request. Absent until someone asks for it, and when AI is off. */
+  ai?: AiInsights;
   limits: AnalysisLimit[];
   stats: AnalysisStats;
   createdAt: string;
@@ -423,4 +425,68 @@ export const isSecretPath = (path: string): boolean =>
 export interface ImpactFindingView extends ImpactFinding {
   fingerprint: string;
   feedback: FeedbackVerdict | null;
+}
+
+// ---- Phase 6: AI layer (ADR-013). Every claim cites evidence ids from the context that was sent. ----
+
+/** A piece of the analysis sent to the AI; claims must cite these ids. */
+export interface AiEvidence {
+  id: string;
+  kind: "changed_symbol" | "affected" | "test" | "route";
+  filePath: string;
+  startLine: number;
+  endLine: number;
+  /** Symbol id, route path or test file. */
+  ref: string;
+}
+export type AiPriority = "high" | "medium" | "low";
+export interface AiBehaviorChange {
+  symbolId: string;
+  previous: string;
+  current: string;
+  impact: string;
+  evidence: string[];
+}
+export interface AiTestScenario {
+  id: string;
+  title: string;
+  objective: string;
+  preconditions: string[];
+  steps: string[];
+  expected: string;
+  priority: AiPriority;
+  evidence: string[];
+}
+export interface AiChecklistItem {
+  text: string;
+  evidence: string[];
+}
+/** M10.6: shown to the user only; never posted anywhere. */
+export interface AiCommentDraft {
+  filePath: string;
+  line: number;
+  body: string;
+  evidence: string[];
+}
+export interface AiInsights {
+  label: "AI-inferred";
+  provider: string;
+  model: string;
+  promptVersion: string;
+  generatedAt: string;
+  /** False when the project keeps source redacted: only paths, names and categories were sent. */
+  sourceSent: boolean;
+  summary: string;
+  summaryEvidence: string[];
+  behaviorChanges: AiBehaviorChange[];
+  testScenarios: AiTestScenario[];
+  checklist: AiChecklistItem[];
+  commentDrafts: AiCommentDraft[];
+  /** Evidence the kept claims cite. */
+  evidence: AiEvidence[];
+  /** Claims the model made, and those dropped because their evidence was missing or not in the input (§5.3). */
+  claims: { total: number; rejected: number };
+  /** Context left out to stay within the token budget, or lines that looked like a secret. */
+  omitted: { budget: number; secrets: number };
+  usage?: { inputTokens: number; outputTokens: number };
 }
