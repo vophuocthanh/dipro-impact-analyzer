@@ -1,0 +1,15 @@
+{
+  "name": "@dipro/benchmarks",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "bench": "tsx src/run.ts",
+    "oracle": "tsx src/oracle.ts"
+  },
+  "dependencies": {
+    "@dipro/analysis-engine": "workspace:*",
+    "@dipro/domain": "workspace:*",
+    "ts-morph": "^27"
+  }
+}

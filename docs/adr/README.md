@@ -1,0 +1,13 @@
+# Architecture Decision Records
+
+| ADR                                | Quyết định                                                                   | Trạng thái |
+| ---------------------------------- | ---------------------------------------------------------------------------- | ---------- |
+| [001](ADR-001-monorepo.md)         | pnpm workspace + Turborepo, package nội bộ dạng TS source                    | Accepted   |
+| [002](ADR-002-modular-monolith.md) | Modular monolith + hexagonal, biên layer kiểm tra bằng ESLint                | Accepted   |
+| [003](ADR-003-analysis-engine.md)  | Analysis engine độc lập, quan hệ code lấy từ TypeChecker                     | Accepted   |
+| [004](ADR-004-storage.md)          | Postgres qua StoragePort, local cho dự án khách, redact source mặc định (D1) | Accepted   |
+| [005](ADR-005-ai-provider.md)      | AI: một hàm `generateStructured`, Claude trước (D4)                          | Accepted   |
+| [006](ADR-006-backend.md)          | NestJS + Fastify adapter + SWC (D2)                                          | Accepted   |
+| [007](ADR-007-delivery-gates.md)   | Gate V1 pilot trước AI; diff viewer react-diff-view (D3, D6)                 | Accepted   |
+
+Mẫu: Context → Options → Decision → Consequences. Đổi quyết định = ADR mới "Supersedes ADR-xxx", không sửa ADR cũ.

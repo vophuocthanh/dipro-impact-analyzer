@@ -1,0 +1,19 @@
+{
+  "name": "@dipro/cli",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "dipro-impact": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "start": "tsx --env-file-if-exists=../../.env src/index.ts"
+  },
+  "dependencies": {
+    "@dipro/analysis-engine": "workspace:*",
+    "@dipro/db": "workspace:*",
+    "@dipro/domain": "workspace:*",
+    "commander": "^14",
+    "@dipro/application": "workspace:*"
+  }
+}

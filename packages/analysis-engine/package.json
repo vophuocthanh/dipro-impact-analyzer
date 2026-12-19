@@ -1,0 +1,14 @@
+{
+  "name": "@dipro/analysis-engine",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@dipro/domain": "workspace:*",
+    "ts-morph": "^27"
+  }
+}

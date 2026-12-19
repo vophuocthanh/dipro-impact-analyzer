@@ -1,0 +1,32 @@
+{
+  "name": "dipro-impact-analyzer",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.26.0",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "turbo typecheck",
+    "test": "turbo test",
+    "cli": "pnpm --filter @dipro/cli start",
+    "db:push": "pnpm --filter @dipro/db push",
+    "db:local": "docker compose up -d postgres",
+    "bench": "pnpm --filter @dipro/benchmarks bench",
+    "oracle": "pnpm --filter @dipro/benchmarks oracle"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@types/node": "^22",
+    "eslint": "^9.39.5",
+    "prettier": "^3.10.3",
+    "tsx": "^4",
+    "turbo": "^2",
+    "typescript": "^5.9",
+    "typescript-eslint": "^8.76.0",
+    "vitest": "^3"
+  }
+}

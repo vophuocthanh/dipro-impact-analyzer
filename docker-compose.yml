@@ -1,0 +1,12 @@
+# Local Postgres for client projects (ADR-004): analysis data never leaves this machine.
+services:
+  postgres:
+    image: postgres:17-alpine
+    ports: ["127.0.0.1:5432:5432"]
+    environment:
+      POSTGRES_USER: dipro
+      POSTGRES_PASSWORD: dipro
+      POSTGRES_DB: dipro_impact
+    volumes: [dipro-pg:/var/lib/postgresql/data]
+volumes:
+  dipro-pg:

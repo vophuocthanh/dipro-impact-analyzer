@@ -1,0 +1,638 @@
+import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
+import { dirname, join, relative, sep } from "node:path";
+import {
+  Node,
+  Project,
+  SyntaxKind,
+  ts,
+  type ArrowFunction,
+  type ClassDeclaration,
+  type FunctionExpression,
+  type Identifier,
+  type ObjectLiteralExpression,
+  type SourceFile,
+  type Symbol as MorphSymbol,
+} from "ts-morph";
+import type {
+  AnalysisLimit,
+  CodeSymbol,
+  DependencyEdge,
+  DependencyKind,
+  MiddlewareInfo,
+  SymbolKind,
+} from "@dipro/domain";
+
+/** Bump whenever extraction output changes: invalidates cached indexes. */
+export const ANALYZER_VERSION = "0.2.0";
+export const IGNORED_DIRS = ["node_modules", "dist", "build", ".next", "out", "coverage", ".turbo", ".vercel"];
+const SOURCE_GLOB = "**/*.{ts,tsx,js,jsx,mts,cts,mjs,cjs}";
+const GENERATED = /(\.min\.(js|mjs|cjs)$|\.generated\.|\.gen\.(ts|js)$|(^|\/)__generated__\/|(^|\/)generated\/)/;
+const ASSET =
+  /\.(css|scss|sass|less|styl|svg|png|jpe?g|gif|webp|avif|ico|bmp|json|md|mdx|txt|html|wasm|woff2?|ttf|otf|eot|mp3|mp4|webm|wav|glsl|graphql|gql|ya?ml)$/i;
+
+export interface CodeIndex {
+  symbols: Map<string, CodeSymbol>;
+  edges: DependencyEdge[];
+  files: string[];
+  limits: AnalysisLimit[];
+  middleware: MiddlewareInfo[];
+  /** compilerOptions.paths resolved to project-relative targets, for matching unresolved imports. */
+  aliases: { prefix: string; targets: string[] }[];
+}
+
+export interface IndexOptions {
+  maxFileBytes?: number;
+  /** Called between files; throw to cancel (abort signal or deadline). */
+  checkpoint?: () => void;
+}
+
+const hash = (s: string) => createHash("sha1").update(s).digest("hex");
+const norm = (s: string) => s.replace(/\s+/g, " ").trim();
+/** Shape entry of one member: separators (`;` / `,`) are layout, not shape. */
+const member = (s: string) => norm(s).replace(/[;,]$/, "");
+export const moduleId = (file: string) => `${file}#*`;
+
+/** Top-level declarations, members of classes / exported object literals, plus a `#*` module symbol. */
+export function extractSymbols(sf: SourceFile, relPath: string, owners?: Map<ts.Node, string>): CodeSymbol[] {
+  const byId = new Map<string, CodeSymbol>();
+  const isJsxFile = /\.(t|j)sx$/.test(relPath);
+  const localExports = new Set<string>();
+  for (const ed of sf.getExportDeclarations()) {
+    if (!ed.getModuleSpecifier()) for (const s of ed.getNamedExports()) localExports.add(s.getNameNode().getText());
+  }
+  const moduleText: string[] = [];
+
+  const add = (
+    node: Node,
+    name: string,
+    kind: SymbolKind,
+    exported: boolean,
+    signature?: string,
+    hashText = node.getText(),
+    shape?: string[],
+  ) => {
+    const id = `${relPath}#${name}`;
+    owners?.set(node.compilerNode, id);
+    const existing = byId.get(id);
+    if (existing) {
+      // Overloads / declaration merging: one symbol spanning all declarations.
+      existing.startLine = Math.min(existing.startLine, node.getStartLineNumber());
+      existing.endLine = Math.max(existing.endLine, node.getEndLineNumber());
+      existing.contentHash = hash(existing.contentHash + norm(hashText));
+      if (signature) existing.signature = existing.signature ? `${existing.signature} | ${signature}` : signature;
+      return;
+    }
+    byId.set(id, {
+      id,
+      name,
+      kind,
+      filePath: relPath,
+      startLine: node.getStartLineNumber(),
+      endLine: node.getEndLineNumber(),
+      exported: exported || localExports.has(name.split(".")[0]!),
+      signature,
+      shape,
+      contentHash: hash(norm(hashText)),
+    });
+  };
+
+  const fnKind = (name: string, node: Node): SymbolKind => {
+    if (/^use[A-Z0-9]/.test(name)) return "hook";
+    if (/^[A-Z]/.test(name) && (isJsxFile || hasJsx(node))) return "component";
+    return "function";
+  };
+
+  const addClass = (cls: ClassDeclaration, name: string, exported: boolean) => {
+    const memberSigs: string[] = [];
+    for (const m of cls.getMembers()) {
+      const mName = Node.isConstructorDeclaration(m) ? "constructor" : (m as { getName?: () => string }).getName?.();
+      if (!mName) continue;
+      const isFn =
+        Node.isMethodDeclaration(m) ||
+        Node.isConstructorDeclaration(m) ||
+        Node.isGetAccessorDeclaration(m) ||
+        Node.isSetAccessorDeclaration(m);
+      const sig = isFn
+        ? headerOf(m, (m as { getBody?: () => Node | undefined }).getBody?.())
+        : Node.isPropertyDeclaration(m)
+          ? norm(m.getTypeNode()?.getText() ?? "")
+          : undefined;
+      memberSigs.push(`${mName}:${sig ?? ""}`);
+      add(m, `${name}.${mName}`, isFn ? "method" : "property", exported, sig);
+    }
+    const heritage = cls.getHeritageClauses().map((h) => h.getText());
+    const decorators = cls.getDecorators().map((d) => d.getText());
+    // Class signature = its shape. Member bodies live on member symbols, so a body change doesn't touch the class.
+    const shape = norm([...decorators, ...heritage, ...memberSigs].join(" "));
+    add(cls, name, /^[A-Z]/.test(name) && hasJsx(cls) ? "component" : "class", exported, shape, shape);
+  };
+
+  const addObjectMembers = (obj: ObjectLiteralExpression, name: string, exported: boolean): string[] => {
+    const shape: string[] = [];
+    for (const p of obj.getProperties()) {
+      if (Node.isSpreadAssignment(p)) {
+        shape.push(p.getText());
+        continue;
+      }
+      const nameNode = p.getNameNode();
+      if (!Node.isIdentifier(nameNode) && !Node.isStringLiteral(nameNode)) {
+        shape.push(p.getText()); // computed key: part of the object's own hash
+        continue;
+      }
+      const mName = Node.isStringLiteral(nameNode) ? nameNode.getLiteralValue() : nameNode.getText();
+      const fn = Node.isMethodDeclaration(p)
+        ? p
+        : Node.isPropertyAssignment(p)
+          ? functionOf(p.getInitializer())
+          : undefined;
+      const sig = fn ? headerOf(fn, fn.getBody()) : undefined;
+      shape.push(`${mName}:${sig ?? (fn ? "fn" : "value")}`);
+      add(p, `${name}.${mName}`, fn ? (/^use[A-Z0-9]/.test(mName) ? "hook" : "method") : "property", exported, sig);
+    }
+    return shape.map(norm);
+  };
+
+  for (const stmt of sf.getStatements()) {
+    if (Node.isFunctionDeclaration(stmt)) {
+      const name = stmt.getName() ?? "default";
+      add(stmt, name, fnKind(name, stmt), stmt.isExported(), headerOf(stmt, stmt.getBody()));
+    } else if (Node.isClassDeclaration(stmt)) {
+      addClass(stmt, stmt.getName() ?? "default", stmt.isExported());
+    } else if (Node.isInterfaceDeclaration(stmt)) {
+      const shape = [
+        ...stmt.getTypeParameters().map((t) => `<${norm(t.getText())}>`),
+        ...stmt.getHeritageClauses().map((h) => norm(h.getText())),
+        ...stmt.getMembers().map((m) => member(m.getText())),
+      ];
+      add(stmt, stmt.getName(), "interface", stmt.isExported(), norm(stmt.getText()), undefined, shape);
+    } else if (Node.isTypeAliasDeclaration(stmt)) {
+      const typeNode = stmt.getTypeNode();
+      const shape =
+        typeNode && Node.isTypeLiteral(typeNode)
+          ? [
+              ...stmt.getTypeParameters().map((t) => `<${norm(t.getText())}>`),
+              ...typeNode.getMembers().map((m) => member(m.getText())),
+            ]
+          : undefined;
+      add(stmt, stmt.getName(), "type", stmt.isExported(), norm(stmt.getText()), undefined, shape);
+    } else if (Node.isEnumDeclaration(stmt)) {
+      add(stmt, stmt.getName(), "enum", stmt.isExported(), norm(stmt.getText()));
+    } else if (Node.isVariableStatement(stmt)) {
+      for (const decl of stmt.getDeclarations()) {
+        const nameNode = decl.getNameNode();
+        if (!Node.isIdentifier(nameNode)) {
+          moduleText.push(decl.getText()); // destructuring: tracked as module-level code
+          continue;
+        }
+        const name = nameNode.getText();
+        const init = decl.getInitializer();
+        const fn = functionOf(init);
+        const obj = objectOf(init);
+        const typeText = decl.getTypeNode() ? norm(decl.getTypeNode()!.getText()) : "";
+        if (fn) add(decl, name, fnKind(name, decl), stmt.isExported(), headerOf(fn, fn.getBody()));
+        else if (obj) {
+          const shape = [...(typeText ? [`: ${typeText}`] : []), ...addObjectMembers(obj, name, stmt.isExported())];
+          const text = shape.join(" ");
+          add(decl, name, "variable", stmt.isExported(), text, text, shape);
+        } else add(decl, name, "variable", stmt.isExported(), typeText || undefined);
+      }
+    } else if (Node.isExportAssignment(stmt)) {
+      const expr = stmt.getExpression();
+      const inner = Node.isIdentifier(expr)
+        ? expr
+        : Node.isCallExpression(expr)
+          ? expr.getArguments().find((a) => Node.isIdentifier(a))
+          : undefined;
+      const kind: SymbolKind = functionOf(expr)
+        ? fnKind("default", stmt)
+        : inner && /^[A-Z]/.test(inner.getText()) && isJsxFile
+          ? "component"
+          : "variable";
+      add(stmt, "default", kind, true);
+    } else {
+      moduleText.push(stmt.getText());
+    }
+  }
+
+  const id = moduleId(relPath);
+  owners?.set(sf.compilerNode, id);
+  byId.set(id, {
+    id,
+    name: "*",
+    kind: "module",
+    filePath: relPath,
+    startLine: 1,
+    endLine: sf.getEndLineNumber(),
+    exported: false,
+    contentHash: hash(norm(moduleText.join("\n"))),
+  });
+  return [...byId.values()];
+}
+
+function hasJsx(node: Node): boolean {
+  return !!node.getFirstDescendant(
+    (d) => Node.isJsxElement(d) || Node.isJsxSelfClosingElement(d) || Node.isJsxFragment(d),
+  );
+}
+
+const unwrap = (n: Node | undefined): Node | undefined =>
+  n && (Node.isAsExpression(n) || Node.isSatisfiesExpression(n) || Node.isParenthesizedExpression(n))
+    ? unwrap(n.getExpression())
+    : n;
+
+/** Arrow/function expression, also when wrapped: memo(() => ...), forwardRef(function X() {...}). */
+function functionOf(init: Node | undefined): ArrowFunction | FunctionExpression | undefined {
+  const n = unwrap(init);
+  if (!n) return undefined;
+  if (Node.isArrowFunction(n) || Node.isFunctionExpression(n)) return n;
+  if (Node.isCallExpression(n)) return n.getArguments().map(functionOf).find(Boolean);
+  return undefined;
+}
+
+function objectOf(init: Node | undefined): ObjectLiteralExpression | undefined {
+  const n = unwrap(init);
+  return n && Node.isObjectLiteralExpression(n) ? n : undefined;
+}
+
+function headerOf(node: Node, body: Node | undefined): string {
+  const text = node.getText();
+  return norm(body ? text.slice(0, body.getStart() - node.getStart()) : text);
+}
+
+let scratch: Project | undefined;
+
+/** Parse a single file's text in isolation (used for the base revision of changed files). Syntax only. */
+export function extractSymbolsFromText(relPath: string, text: string): CodeSymbol[] {
+  // One shared in-memory project: creating a Project per file dominated symbol_diff time.
+  scratch ??= new Project({
+    useInMemoryFileSystem: true,
+    compilerOptions: { allowJs: true, jsx: ts.JsxEmit.Preserve },
+  });
+  const sf = scratch.createSourceFile(relPath, text, { overwrite: true });
+  try {
+    return extractSymbols(sf, relPath);
+  } finally {
+    scratch.removeSourceFile(sf);
+  }
+}
+
+/** tsconfig.json, else jsconfig.json; a solution-style tsconfig (`files: []` + references) uses its app reference. */
+function findConfig(root: string, limits: AnalysisLimit[]): string | undefined {
+  for (const name of ["tsconfig.json", "jsconfig.json"]) {
+    const path = join(root, name);
+    if (!existsSync(path)) continue;
+    const { config, error } = ts.readConfigFile(path, ts.sys.readFile);
+    if (error || !config) {
+      limits.push({ kind: "config", filePath: name, detail: "unreadable config, using defaults" });
+      return undefined;
+    }
+    const refs: { path: string }[] = config.references ?? [];
+    if (Array.isArray(config.files) && config.files.length === 0 && refs.length) {
+      const pick = refs.find((r) => /app/.test(r.path)) ?? refs[0]!;
+      const refPath = join(root, pick.path.endsWith(".json") ? pick.path : join(pick.path, "tsconfig.json"));
+      if (existsSync(refPath)) return refPath;
+    }
+    return path;
+  }
+  return undefined;
+}
+
+const DEFAULT_OPTIONS: ts.CompilerOptions = { allowJs: true, jsx: ts.JsxEmit.Preserve };
+
+/** Load the project rooted at `root` (a checkout or exported tree) and build the symbol dependency index. */
+export function buildIndex(root: string, opts: IndexOptions = {}): CodeIndex {
+  const maxFileBytes = opts.maxFileBytes ?? 1_000_000;
+  const limits: AnalysisLimit[] = [];
+  const configPath = findConfig(root, limits);
+  let project: Project;
+  try {
+    project = configPath
+      ? new Project({ tsConfigFilePath: configPath, compilerOptions: { allowJs: true } })
+      : new Project({ compilerOptions: DEFAULT_OPTIONS });
+  } catch (e) {
+    limits.push({ kind: "config", filePath: relative(root, configPath ?? root), detail: String(e).split("\n")[0]! });
+    project = new Project({ compilerOptions: DEFAULT_OPTIONS });
+  }
+  project.addSourceFilesAtPaths([join(root, SOURCE_GLOB), ...IGNORED_DIRS.map((d) => `!${join(root, "**", d, "**")}`)]);
+
+  const rel = (sf: SourceFile) => relative(root, sf.getFilePath()).split(sep).join("/");
+  const inRoot = (sf: SourceFile) => {
+    const r = rel(sf);
+    return !r.startsWith("..") && !sf.isDeclarationFile() && !r.split("/").some((p) => IGNORED_DIRS.includes(p));
+  };
+
+  // Skipped files stay in the program (types still resolve) but get no symbols or edges.
+  const analyzable = new Set<SourceFile>();
+  for (const sf of project.getSourceFiles()) {
+    if (!inRoot(sf)) continue;
+    const r = rel(sf);
+    if (GENERATED.test(r))
+      limits.push({ kind: "generated-skipped", filePath: r, detail: "generated or minified file" });
+    else if (sf.getFullText().length > maxFileBytes)
+      limits.push({ kind: "file-too-large", filePath: r, detail: `larger than ${maxFileBytes} bytes` });
+    else analyzable.add(sf);
+  }
+  const files = [...analyzable];
+  const inProject = (sf: SourceFile) => analyzable.has(sf);
+
+  const options = project.getCompilerOptions();
+  const aliasBase = options.baseUrl ?? (configPath ? dirname(configPath) : root);
+  const aliases = Object.entries(options.paths ?? {}).map(([key, targets]) => ({
+    prefix: key.replace(/\*$/, ""),
+    targets: targets.map((t) =>
+      relative(root, join(aliasBase, t.replace(/\*$/, "")))
+        .split(sep)
+        .join("/"),
+    ),
+  }));
+  const looksLocal = (spec: string) =>
+    !ASSET.test(spec.split("?")[0]!) &&
+    (spec.startsWith(".") || spec.startsWith("/") || aliases.some((a) => a.prefix && spec.startsWith(a.prefix)));
+
+  const owners = new Map<ts.Node, string>();
+  const symbols = new Map<string, CodeSymbol>();
+  for (const sf of files) {
+    opts.checkpoint?.();
+    try {
+      for (const s of extractSymbols(sf, rel(sf), owners)) symbols.set(s.id, s);
+    } catch (e) {
+      if (isCancellation(e)) throw e;
+      limits.push({ kind: "parse-error", filePath: rel(sf), detail: String(e).split("\n")[0]! });
+    }
+  }
+
+  const ownerOf = (node: Node, file: string): string => {
+    for (let n: Node | undefined = node; n; n = n.getParent()) {
+      const id = owners.get(n.compilerNode);
+      if (id) return id;
+    }
+    return moduleId(file);
+  };
+
+  const RANK: Record<DependencyKind, number> = {
+    type_ref: 0,
+    implements: 1,
+    references: 2,
+    imports: 3,
+    calls: 4,
+    renders: 4,
+    uses_hook: 4,
+  };
+  const edges = new Map<string, DependencyEdge>();
+  const addEdge = (e: DependencyEdge) => {
+    if (e.from === e.to) return;
+    // Per pair keep the strongest type-level edge and the strongest value-level edge: traversal treats them
+    // differently (e.g. `makeUser(): User { return { name } }` both conforms to and reads User).
+    const typeLevel = e.kind === "type_ref" || e.kind === "implements";
+    const key = `${e.from}|${e.to}|${typeLevel ? "t" : "v"}`;
+    const prev = edges.get(key);
+    if (!prev || RANK[e.kind] > RANK[prev.kind]) edges.set(key, e);
+  };
+
+  const resolveModule = (spec: string, from: SourceFile) => {
+    const resolved = ts.resolveModuleName(spec, from.getFilePath(), options, project.getModuleResolutionHost())
+      .resolvedModule?.resolvedFileName;
+    return resolved ? project.getSourceFile(resolved) : undefined;
+  };
+
+  for (const sf of files) {
+    opts.checkpoint?.();
+    const file = rel(sf);
+    try {
+      for (const imp of sf.getImportDeclarations()) {
+        const spec = imp.getModuleSpecifierValue();
+        const target = imp.getModuleSpecifierSourceFile();
+        if (!target) {
+          if (looksLocal(spec))
+            limits.push({
+              kind: "unresolved-import",
+              filePath: file,
+              line: imp.getStartLineNumber(),
+              detail: spec,
+              specifier: spec,
+            });
+        } else if (inProject(target) && !imp.getImportClause()) {
+          // Side-effect import: `import "./setup"`.
+          addEdge({
+            from: moduleId(file),
+            to: moduleId(rel(target)),
+            kind: "imports",
+            confidence: 1,
+            evidence: { filePath: file, line: imp.getStartLineNumber(), extractionMethod: "typechecker" },
+          });
+        }
+      }
+
+      for (const call of sf.getDescendantsOfKind(SyntaxKind.CallExpression)) {
+        const callee = call.getExpression();
+        const isImport = callee.getKind() === SyntaxKind.ImportKeyword;
+        if (!isImport && !(Node.isIdentifier(callee) && callee.getText() === "require")) continue;
+        const arg = call.getArguments()[0];
+        const line = call.getStartLineNumber();
+        const spec =
+          arg && (Node.isStringLiteral(arg) || Node.isNoSubstitutionTemplateLiteral(arg))
+            ? arg.getLiteralValue()
+            : undefined;
+        if (spec === undefined) {
+          limits.push({ kind: "dynamic-import", filePath: file, line, detail: `non-literal ${arg?.getText() ?? "?"}` });
+          continue;
+        }
+        const target = resolveModule(spec, sf);
+        if (!target) {
+          if (looksLocal(spec))
+            limits.push({ kind: "unresolved-import", filePath: file, line, detail: spec, specifier: spec });
+          continue;
+        }
+        if (!inProject(target)) continue;
+        const defaultDecl = target.getDefaultExportSymbol()?.getDeclarations()[0];
+        addEdge({
+          from: ownerOf(call, file),
+          to: defaultDecl ? ownerOf(defaultDecl, rel(target)) : moduleId(rel(target)),
+          kind: "imports",
+          confidence: 0.8, // module resolved; which of its exports get used is not known
+          evidence: { filePath: file, line, extractionMethod: "dynamic-import" },
+        });
+      }
+
+      for (const id of sf.getDescendantsOfKind(SyntaxKind.Identifier)) {
+        if (id.getFirstAncestor((a) => Node.isImportDeclaration(a) || Node.isExportDeclaration(a))) continue;
+        const target = resolveIdentifier(id, inProject, rel);
+        if (!target) continue;
+        const to = target.decl ? ownerOf(target.decl, target.file) : `${target.file}#${target.name}`;
+        const toKind = symbols.get(to)?.kind;
+        addEdge({
+          from: ownerOf(id, file),
+          to,
+          kind: edgeKind(id, toKind === "hook"),
+          confidence: target.decl ? 1 : 0.7,
+          evidence: {
+            filePath: file,
+            line: id.getStartLineNumber(),
+            extractionMethod: target.decl ? "typechecker" : "module-fallback",
+          },
+        });
+      }
+    } catch (e) {
+      if (isCancellation(e)) throw e;
+      limits.push({ kind: "parse-error", filePath: file, detail: String(e).split("\n")[0]! });
+    }
+  }
+
+  return {
+    symbols,
+    edges: [...edges.values()],
+    files: files.map(rel),
+    limits,
+    middleware: findMiddleware(files, rel),
+    aliases,
+  };
+}
+
+const isCancellation = (e: unknown) => e instanceof Error && (e.name === "AbortError" || e.name === "TimeoutError");
+
+/** How the identifier uses its target. */
+function edgeKind(id: Identifier, targetIsHook: boolean): DependencyKind {
+  if (isTypePosition(id)) return isConformingPosition(id) ? "implements" : "type_ref";
+  const p = id.getParent();
+  // `a.b.c()` — the call/JSX applies to the whole access expression, whose name is this identifier.
+  const n = p && Node.isPropertyAccessExpression(p) && p.getNameNode() === id ? p : id;
+  const parent = n.getParent();
+  if (
+    parent &&
+    (Node.isJsxOpeningElement(parent) || Node.isJsxSelfClosingElement(parent) || Node.isJsxClosingElement(parent)) &&
+    parent.getTagNameNode() === n
+  )
+    return "renders";
+  if (parent && (Node.isCallExpression(parent) || Node.isNewExpression(parent)) && parent.getExpression() === n)
+    return targetIsHook ? "uses_hook" : "calls";
+  return "references";
+}
+
+function isTypePosition(id: Node): boolean {
+  return !!id.getFirstAncestor((a) => {
+    if (!Node.isTypeNode(a)) return false;
+    // `class X extends Base` is a runtime dependency; `implements` / interface `extends` are types.
+    if (Node.isExpressionWithTypeArguments(a)) {
+      const clause = a.getParentIfKind(SyntaxKind.HeritageClause);
+      return !(
+        clause &&
+        clause.getToken() === SyntaxKind.ExtendsKeyword &&
+        Node.isClassDeclaration(clause.getParent())
+      );
+    }
+    return true;
+  });
+}
+
+/** A type the consumer's own value must satisfy: adding required members to it breaks the consumer. */
+function isConformingPosition(id: Node): boolean {
+  let outer: Node | undefined;
+  for (let a = id.getParent(); a && (Node.isTypeNode(a) || Node.isQualifiedName(a)); a = a.getParent()) outer = a;
+  const holder = outer?.getParent();
+  if (!outer || !holder) return false;
+  // `class X implements T` conforms; `interface X extends T` just inherits the shape (stays a type_ref chain).
+  if (Node.isExpressionWithTypeArguments(outer))
+    return Node.isHeritageClause(holder) && holder.getToken() === SyntaxKind.ImplementsKeyword;
+  if (Node.isVariableDeclaration(holder)) {
+    const init = unwrap(holder.getInitializer());
+    if (!init || holder.getTypeNode() !== outer) return false;
+    // `Record<K, T> = { en, vi }`: T sits inside a generic and the values are existing references, each
+    // checked against T where it is declared. Only a literal that spells out T's members has to conform here.
+    const nested = id.getParent() !== outer;
+    return !(nested && composesReferences(init));
+  }
+  if (Node.isSatisfiesExpression(holder)) return true;
+  if (Node.isFunctionLikeDeclaration(holder) || Node.isArrowFunction(holder))
+    return holder.getReturnTypeNode?.() === outer;
+  return false;
+}
+
+function composesReferences(init: Node): boolean {
+  const parts = Node.isObjectLiteralExpression(init)
+    ? init.getProperties().map((p) => (Node.isPropertyAssignment(p) ? unwrap(p.getInitializer()) : p))
+    : Node.isArrayLiteralExpression(init)
+      ? init.getElements().map(unwrap)
+      : [init];
+  return parts.every(
+    (p) => !!p && (Node.isShorthandPropertyAssignment(p) || Node.isIdentifier(p) || Node.isPropertyAccessExpression(p)),
+  );
+}
+
+type Target = { file: string; decl?: Node; name: string };
+
+/** Resolves an identifier to the project declaration it refers to, following import aliases and barrels. */
+function resolveIdentifier(
+  id: Identifier,
+  inProject: (sf: SourceFile) => boolean,
+  rel: (sf: SourceFile) => string,
+): Target | undefined {
+  const parent = id.getParent();
+  let sym: MorphSymbol | undefined;
+  if (Node.isShorthandPropertyAssignment(parent) && parent.getNameNode() === id) {
+    // `{ login }` — the identifier's own symbol is the property; we want the value it refers to.
+    sym = parent.getValueSymbol();
+  } else if (Node.isBindingElement(parent) && Node.isObjectBindingPattern(parent.getParent())) {
+    // `const { login } = authService` — link to the property of the destructured value, not the local binding.
+    // In `{ login: doLogin }` only `login` names the property; `doLogin` is the local binding.
+    const propNode = parent.getPropertyNameNode() ?? parent.getNameNode();
+    if (propNode !== id) return undefined;
+    sym = parent.getParent().getType().getProperty(propNode.getText());
+  } else {
+    sym = id.getSymbol();
+  }
+  if (!sym) return undefined;
+  let resolved = sym;
+  if (sym.isAlias()) {
+    const aliased = sym.getAliasedSymbol();
+    if (aliased && aliased.getDeclarations().length) resolved = aliased;
+    else {
+      // Alias that no longer resolves (e.g. the export was removed): fall back to module + imported name.
+      const spec = sym.getDeclarations()[0];
+      const imp = spec?.getFirstAncestorByKind(SyntaxKind.ImportDeclaration);
+      const targetFile = imp?.getModuleSpecifierSourceFile();
+      if (!spec || !targetFile || !inProject(targetFile)) return undefined;
+      const name = Node.isImportSpecifier(spec) ? spec.getName() : Node.isImportClause(spec) ? "default" : "*";
+      return { file: rel(targetFile), name };
+    }
+  }
+  const decl = resolved.getDeclarations()[0];
+  if (!decl) return undefined;
+  const sf = decl.getSourceFile();
+  if (!inProject(sf)) return undefined;
+  // Locals resolve to their own owner symbol and are dropped as self-edges.
+  return { file: rel(sf), decl, name: resolved.getName() };
+}
+
+/** Next.js `middleware.ts` / `proxy.ts` (root or src/) and its `config.matcher`. */
+function findMiddleware(files: SourceFile[], rel: (sf: SourceFile) => string): MiddlewareInfo[] {
+  const out: MiddlewareInfo[] = [];
+  for (const sf of files) {
+    const r = rel(sf);
+    if (!/^(src\/)?(middleware|proxy)\.(ts|js|mjs|tsx|jsx)$/.test(r)) continue;
+    const config = sf.getVariableDeclaration("config")?.getInitializer();
+    const matcher =
+      config && Node.isObjectLiteralExpression(unwrap(config)!)
+        ? (unwrap(config) as ObjectLiteralExpression).getProperty("matcher")
+        : undefined;
+    const value = matcher && Node.isPropertyAssignment(matcher) ? unwrap(matcher.getInitializer()) : undefined;
+    const literals = (n: Node | undefined): string[] | null => {
+      if (!n) return null;
+      if (Node.isStringLiteral(n) || Node.isNoSubstitutionTemplateLiteral(n)) return [n.getLiteralValue()];
+      if (Node.isArrayLiteralExpression(n)) {
+        const parts = n.getElements().map((e) => {
+          const el = unwrap(e);
+          if (el && Node.isObjectLiteralExpression(el)) {
+            const src = el.getProperty("source");
+            return src && Node.isPropertyAssignment(src) ? literals(unwrap(src.getInitializer())) : null;
+          }
+          return literals(el);
+        });
+        return parts.some((p) => p === null) ? null : (parts.flat() as string[]);
+      }
+      return null; // computed matcher: assume it applies everywhere
+    };
+    out.push({ filePath: r, matchers: literals(value) });
+  }
+  return out;
+}

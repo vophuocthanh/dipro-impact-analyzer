@@ -1,0 +1,19 @@
+{
+  "name": "@dipro/db",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "push": "drizzle-kit push"
+  },
+  "dependencies": {
+    "@dipro/domain": "workspace:*",
+    "drizzle-orm": "^0.44",
+    "postgres": "^3.4",
+    "@dipro/application": "workspace:*"
+  },
+  "devDependencies": {
+    "drizzle-kit": "^0.31"
+  }
+}
