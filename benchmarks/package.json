@@ -5,7 +5,9 @@
   "scripts": {
     "typecheck": "tsc -p .",
     "bench": "tsx src/run.ts",
-    "oracle": "tsx src/oracle.ts"
+    "oracle": "tsx src/oracle.ts",
+    "pilot": "tsx src/pilot.ts",
+    "pilot:score": "tsx src/pilot-score.ts"
   },
   "dependencies": {
     "@dipro/analysis-engine": "workspace:*",

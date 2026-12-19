@@ -1,0 +1,20 @@
+{
+  "project": "portfolio",
+  "commit": "8e120ef461",
+  "subject": "Add serverExternalPackages to next.config.ts and update package.json with @tailwindcss/oxide dependency; modify Vercel install command for compatibility",
+  "files": 3,
+  "labeler": "claude",
+  "metrics": {
+    "coldMs": 3097,
+    "warmMs": 130,
+    "rssPeakMB": 3089,
+    "indexedFiles": 43,
+    "changedFilesMissing": [],
+    "changedFilesExtra": [],
+    "findings": 0,
+    "findingsWithoutEvidence": 0,
+    "unsupportedConstructs": 0,
+    "unsupportedNotInLimits": []
+  },
+  "items": []
+}

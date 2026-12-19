@@ -43,6 +43,8 @@ export function traceImpact(
     source: string;
     /** Propagating a pure shape extension. */
     additive: boolean;
+    /** A class reached because one of its members changed: only code holding a whole instance is affected. */
+    viaMember?: boolean;
     depth: number;
     confidence: number;
     path: string[];
@@ -76,12 +78,46 @@ export function traceImpact(
   };
 
   const findings: ImpactFinding[] = [];
+  const report = (id: string, nv: Visit) => {
+    const sym = symbols.get(id);
+    findings.push({
+      sourceSymbolId: nv.source,
+      affectedSymbolId: id,
+      affectedKind: sym?.kind ?? "module",
+      affectedFile: sym?.filePath ?? fileOf(id),
+      impactType: nv.depth === 1 ? "direct" : "indirect",
+      depth: nv.depth,
+      confidence: Number(nv.confidence.toFixed(3)),
+      dependencyPath: nv.path,
+      evidence: nv.evidence,
+      reason: explain(nv.path, nv.evidence, changedById.get(nv.source)),
+    });
+  };
   while (frontier.length) {
     const next: string[] = [];
     for (const node of frontier) {
       const v = visited.get(node)!;
       if (v.depth >= maxDepth) continue;
-      const types = followsTypes(node, v.depth);
+      // A changed method of a class: callers through an interface or a stored instance (`provider.speak()`)
+      // resolve elsewhere, so code that creates and hands out instances (`new C()` returned or stored) is
+      // affected too. Member-precise calls (`new C().m()`) already link to the member itself.
+      const cls = node.slice(0, node.lastIndexOf("."));
+      const member = node.lastIndexOf(".") > node.lastIndexOf("#") ? symbols.get(node) : undefined;
+      if (member && !v.additive && !v.viaMember && symbols.get(cls)?.kind === "class" && !visited.has(cls)) {
+        const nv: Visit = {
+          ...v,
+          viaMember: true,
+          depth: v.depth + 1,
+          path: [...v.path, cls],
+          evidence: [
+            ...v.evidence,
+            { filePath: member.filePath, line: member.startLine, extractionMethod: "typechecker" },
+          ],
+        };
+        visited.set(cls, nv); // a waypoint: the class holds the change, it is not itself a consumer
+        next.push(cls);
+      }
+      const types = followsTypes(node, v.depth) && !v.viaMember;
       for (const e of reverse.get(node) ?? []) {
         if (visited.has(e.from)) continue;
         const typeOnly = e.kind === "type_ref" || e.kind === "implements";
@@ -98,21 +134,9 @@ export function traceImpact(
           path: [...v.path, e.from],
           evidence: [...v.evidence, e.evidence],
         };
-        visited.set(e.from, nv);
+        visited.set(e.from, { ...nv, viaMember: false });
         if (!stop) next.push(e.from);
-        const sym = symbols.get(e.from);
-        findings.push({
-          sourceSymbolId: nv.source,
-          affectedSymbolId: e.from,
-          affectedKind: sym?.kind ?? "module",
-          affectedFile: sym?.filePath ?? fileOf(e.from),
-          impactType: nv.depth === 1 ? "direct" : "indirect",
-          depth: nv.depth,
-          confidence: Number(nv.confidence.toFixed(3)),
-          dependencyPath: nv.path,
-          evidence: nv.evidence,
-          reason: explain(nv.path, nv.evidence, changedById.get(nv.source)),
-        });
+        report(e.from, nv);
       }
     }
     frontier = next;

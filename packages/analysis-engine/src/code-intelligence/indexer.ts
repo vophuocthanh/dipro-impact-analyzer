@@ -27,7 +27,7 @@ import type {
 } from "@dipro/domain";
 
 /** Bump whenever extraction output changes: invalidates cached indexes. */
-export const ANALYZER_VERSION = "0.3.0";
+export const ANALYZER_VERSION = "0.4.5";
 export const IGNORED_DIRS = ["node_modules", "dist", "build", ".next", "out", "coverage", ".turbo", ".vercel"];
 const SOURCE_GLOB = "**/*.{ts,tsx,js,jsx,mts,cts,mjs,cjs}";
 const GENERATED = /(\.min\.(js|mjs|cjs)$|\.generated\.|\.gen\.(ts|js)$|(^|\/)__generated__\/|(^|\/)generated\/)/;
@@ -60,6 +60,26 @@ export interface IndexOptions {
 
 const hash = (s: string) => createHash("sha1").update(s).digest("hex");
 const norm = (s: string) => s.replace(/\s+/g, " ").trim();
+const printer = ts.createPrinter({ removeComments: true });
+/**
+ * Text of a node with layout removed: whitespace, comments, semicolons and trailing commas. Reformatting a file
+ * (or editing a comment) must not read as a code change.
+ */
+const canon = (node: Node) =>
+  norm(
+    sameQuotes(
+      printer.printNode(ts.EmitHint.Unspecified, node.compilerNode, node.getSourceFile().compilerNode),
+    ).replace(/,(\s*[)\]}>])/g, "$1"),
+  );
+const scanner = ts.createScanner(ts.ScriptTarget.Latest, false);
+/** `'a'` and `"a"` are the same string: rewrite every string literal by its value. */
+function sameQuotes(text: string): string {
+  scanner.setText(text);
+  let out = "";
+  for (let t = scanner.scan(); t !== ts.SyntaxKind.EndOfFileToken; t = scanner.scan())
+    out += t === ts.SyntaxKind.StringLiteral ? JSON.stringify(scanner.getTokenValue()) : scanner.getTokenText();
+  return out;
+}
 /** Shape entry of one member: separators (`;` / `,`) are layout, not shape. */
 const member = (s: string) => norm(s).replace(/[;,]$/, "");
 export const moduleId = (file: string) => `${file}#*`;
@@ -80,7 +100,7 @@ export function extractSymbols(sf: SourceFile, relPath: string, owners?: Map<ts.
     kind: SymbolKind,
     exported: boolean,
     signature?: string,
-    hashText = node.getText(),
+    hashText?: string,
     shape?: string[],
   ) => {
     const id = `${relPath}#${name}`;
@@ -90,7 +110,7 @@ export function extractSymbols(sf: SourceFile, relPath: string, owners?: Map<ts.
       // Overloads / declaration merging: one symbol spanning all declarations.
       existing.startLine = Math.min(existing.startLine, node.getStartLineNumber());
       existing.endLine = Math.max(existing.endLine, node.getEndLineNumber());
-      existing.contentHash = hash(existing.contentHash + norm(hashText));
+      existing.contentHash = hash(existing.contentHash + (hashText === undefined ? canon(node) : norm(hashText)));
       if (signature) existing.signature = existing.signature ? `${existing.signature} | ${signature}` : signature;
       return;
     }
@@ -104,7 +124,7 @@ export function extractSymbols(sf: SourceFile, relPath: string, owners?: Map<ts.
       exported: exported || localExports.has(name.split(".")[0]!),
       signature,
       shape,
-      contentHash: hash(norm(hashText)),
+      contentHash: hash(hashText === undefined ? canon(node) : norm(hashText)),
     });
   };
 
@@ -129,12 +149,13 @@ export function extractSymbols(sf: SourceFile, relPath: string, owners?: Map<ts.
         : Node.isPropertyDeclaration(m)
           ? norm(m.getTypeNode()?.getText() ?? "")
           : undefined;
-      memberSigs.push(`${mName}:${sig ?? ""}`);
+      memberSigs.push(`${mName}:${isFn ? "fn" : "value"}`);
       add(m, `${name}.${mName}`, isFn ? "method" : "property", exported, sig);
     }
     const heritage = cls.getHeritageClauses().map((h) => h.getText());
     const decorators = cls.getDecorators().map((d) => d.getText());
-    // Class signature = its shape. Member bodies live on member symbols, so a body change doesn't touch the class.
+    // Class signature = its shape (member names and kinds). Member signatures and bodies live on member symbols,
+    // so changing one member doesn't touch users of the others.
     const shape = norm([...decorators, ...heritage, ...memberSigs].join(" "));
     add(cls, name, /^[A-Z]/.test(name) && hasJsx(cls) ? "component" : "class", exported, shape, shape);
   };
@@ -157,8 +178,18 @@ export function extractSymbols(sf: SourceFile, relPath: string, owners?: Map<ts.
         : Node.isPropertyAssignment(p)
           ? functionOf(p.getInitializer())
           : undefined;
+      const nested = Node.isPropertyAssignment(p) ? objectOf(p.getInitializer()) : undefined;
+      if (nested) {
+        // `queryKeys.vocabulary.list`: adding a key to a nested group is an extension of that group only.
+        const inner = addObjectMembers(nested, `${name}.${mName}`, exported);
+        const text = inner.join(" ");
+        add(p, `${name}.${mName}`, "property", exported, text, text, inner);
+        shape.push(`${mName}:object`);
+        continue;
+      }
       const sig = fn ? headerOf(fn, fn.getBody()) : undefined;
-      shape.push(`${mName}:${sig ?? (fn ? "fn" : "value")}`);
+      // The parent's shape lists names and kinds only: a member's own signature change stays on that member.
+      shape.push(`${mName}:${fn ? "fn" : "value"}`);
       add(p, `${name}.${mName}`, fn ? (/^use[A-Z0-9]/.test(mName) ? "hook" : "method") : "property", exported, sig);
     }
     return shape.map(norm);
@@ -174,26 +205,26 @@ export function extractSymbols(sf: SourceFile, relPath: string, owners?: Map<ts.
       const shape = [
         ...stmt.getTypeParameters().map((t) => `<${norm(t.getText())}>`),
         ...stmt.getHeritageClauses().map((h) => norm(h.getText())),
-        ...stmt.getMembers().map((m) => member(m.getText())),
+        ...stmt.getMembers().flatMap((m) => shapeEntries(m)),
       ];
-      add(stmt, stmt.getName(), "interface", stmt.isExported(), norm(stmt.getText()), undefined, shape);
+      add(stmt, stmt.getName(), "interface", stmt.isExported(), canon(stmt), undefined, shape);
     } else if (Node.isTypeAliasDeclaration(stmt)) {
       const typeNode = stmt.getTypeNode();
       const shape =
         typeNode && Node.isTypeLiteral(typeNode)
           ? [
               ...stmt.getTypeParameters().map((t) => `<${norm(t.getText())}>`),
-              ...typeNode.getMembers().map((m) => member(m.getText())),
+              ...typeNode.getMembers().flatMap((m) => shapeEntries(m)),
             ]
           : undefined;
-      add(stmt, stmt.getName(), "type", stmt.isExported(), norm(stmt.getText()), undefined, shape);
+      add(stmt, stmt.getName(), "type", stmt.isExported(), canon(stmt), undefined, shape);
     } else if (Node.isEnumDeclaration(stmt)) {
-      add(stmt, stmt.getName(), "enum", stmt.isExported(), norm(stmt.getText()));
+      add(stmt, stmt.getName(), "enum", stmt.isExported(), canon(stmt));
     } else if (Node.isVariableStatement(stmt)) {
       for (const decl of stmt.getDeclarations()) {
         const nameNode = decl.getNameNode();
         if (!Node.isIdentifier(nameNode)) {
-          moduleText.push(decl.getText()); // destructuring: tracked as module-level code
+          moduleText.push(canon(decl)); // destructuring: tracked as module-level code
           continue;
         }
         const name = nameNode.getText();
@@ -222,7 +253,7 @@ export function extractSymbols(sf: SourceFile, relPath: string, owners?: Map<ts.
           : "variable";
       add(stmt, "default", kind, true);
     } else {
-      moduleText.push(stmt.getText());
+      moduleText.push(canon(stmt));
     }
   }
 
@@ -266,9 +297,23 @@ function objectOf(init: Node | undefined): ObjectLiteralExpression | undefined {
   return n && Node.isObjectLiteralExpression(n) ? n : undefined;
 }
 
+/** Shape entries of a type member; a nested `{ ... }` type contributes one entry per nested member. */
+function shapeEntries(m: Node, prefix = ""): string[] {
+  const type = Node.isPropertySignature(m) ? m.getTypeNode() : undefined;
+  if (type && Node.isTypeLiteral(type) && Node.isPropertySignature(m)) {
+    const head = `${prefix}${m.getName()}${m.hasQuestionToken() ? "?" : ""}.`;
+    return [`${head}{}`, ...type.getMembers().flatMap((x) => shapeEntries(x, head))];
+  }
+  return [prefix + member(m.getText())];
+}
+
 function headerOf(node: Node, body: Node | undefined): string {
   const text = node.getText();
-  return norm(body ? text.slice(0, body.getStart() - node.getStart()) : text);
+  const header = body ? text.slice(0, body.getStart() - node.getStart()) : text;
+  return sameQuotes(norm(header.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, "")))
+    .replace(/[;,](\s*[)\]}>])/g, "$1")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 let scratch: Project | undefined;
@@ -399,6 +444,25 @@ export function buildIndex(root: string, opts: IndexOptions = {}): CodeIndex {
     }
   }
 
+  // Members (any depth) of each object symbol, built on first use: the symbol table is complete by then.
+  let members: Map<string, string[]> | undefined;
+  const membersOf = (id: string): string[] => {
+    if (!members) {
+      members = new Map();
+      for (const sid of symbols.keys()) {
+        const hash = sid.lastIndexOf("#");
+        const name = sid.slice(hash + 1);
+        for (let i = name.indexOf("."); i > 0; i = name.indexOf(".", i + 1)) {
+          const parent = sid.slice(0, hash + 1) + name.slice(0, i);
+          const list = members.get(parent);
+          if (list) list.push(sid);
+          else members.set(parent, [sid]);
+        }
+      }
+    }
+    return members.get(id) ?? [];
+  };
+
   const ownerOf = (node: Node, file: string): string => {
     for (let n: Node | undefined = node; n; n = n.getParent()) {
       const id = owners.get(n.compilerNode);
@@ -509,9 +573,48 @@ export function buildIndex(root: string, opts: IndexOptions = {}): CodeIndex {
         const target = resolveIdentifier(id, inProject, rel);
         if (!target) continue;
         const to = target.decl ? ownerOf(target.decl, target.file) : `${target.file}#${target.name}`;
+        const from = ownerOf(id, file);
+        const memberOf = (n: Identifier) => {
+          const t = resolveIdentifier(n, inProject, rel);
+          return t?.decl ? ownerOf(t.decl, t.file) : undefined;
+        };
+        const p = id.getParent();
+        if (Node.isPropertyAccessExpression(p) && p.getExpression() === id && symbols.has(`${to}.${p.getName()}`)) {
+          // `P.x` reads the member `P.x`, not P as a whole. When P is typed (`P: Metadata`) the checker resolves
+          // `x` to the type's property: link the member of the literal by name instead.
+          const member = `${to}.${p.getName()}`;
+          if (memberOf(p.getNameNode()) !== member)
+            addEdge({
+              from,
+              to: member,
+              kind: edgeKind(p.getNameNode(), symbols.get(member)?.kind === "hook"),
+              confidence: 0.9,
+              evidence: { filePath: file, line: id.getStartLineNumber(), extractionMethod: "member-name" },
+            });
+          continue;
+        }
+        if (usesOnlyMembers(id, to, memberOf)) continue;
+        // `new C().m()`: the instance never escapes, so this code depends on `C.m` (its own edge), not on all of C.
+        const created = Node.isNewExpression(p) && p.getExpression() === id ? p.getParent() : undefined;
+        if (
+          created &&
+          Node.isPropertyAccessExpression(created) &&
+          memberOf(created.getNameNode()) === `${to}.${created.getName()}`
+        )
+          continue;
+        if (p && (Node.isSpreadAssignment(p) || Node.isSpreadElement(p) || Node.isJsxSpreadAttribute(p)))
+          // `{ ...P }` copies every member: a change to any of them reaches this code.
+          for (const m of membersOf(to))
+            addEdge({
+              from,
+              to: m,
+              kind: "references",
+              confidence: 1,
+              evidence: { filePath: file, line: id.getStartLineNumber(), extractionMethod: "typechecker" },
+            });
         const toKind = symbols.get(to)?.kind;
         addEdge({
-          from: ownerOf(id, file),
+          from,
           to,
           kind: edgeKind(id, toKind === "hook"),
           confidence: target.decl ? 1 : 0.7,
@@ -526,6 +629,20 @@ export function buildIndex(root: string, opts: IndexOptions = {}): CodeIndex {
       if (isCancellation(e)) throw e;
       limits.push({ kind: "parse-error", filePath: file, detail: String(e).split("\n")[0]! });
     }
+  }
+
+  // A nested group contains its members: `P.og` changes when `P.og.image` does, so readers of `P.og` are reached.
+  // Not applied to a top-level object: its readers link to the members they read (see usesOnlyMembers).
+  for (const sym of symbols.values()) {
+    const parent = sym.id.slice(0, sym.id.lastIndexOf("."));
+    if (sym.name.split(".").length < 3 || !symbols.has(parent)) continue;
+    addEdge({
+      from: parent,
+      to: sym.id,
+      kind: "references",
+      confidence: 1,
+      evidence: { filePath: sym.filePath, line: sym.startLine, extractionMethod: "typechecker" },
+    });
   }
 
   for (const s of traceHttpWrappers(sites, calls)) {
@@ -782,6 +899,28 @@ function edgeKind(id: Identifier, targetIsHook: boolean): DependencyKind {
   if (parent && (Node.isCallExpression(parent) || Node.isNewExpression(parent)) && parent.getExpression() === n)
     return targetIsHook ? "uses_hook" : "calls";
   return "references";
+}
+
+/**
+ * `const { a, b } = P` where every name is a member of P: the code uses those members, which get their own
+ * edges, not `P` as a whole.
+ */
+function usesOnlyMembers(id: Identifier, to: string, memberOf: (n: Identifier) => string | undefined): boolean {
+  const p = id.getParent();
+  if (Node.isVariableDeclaration(p) && p.getInitializer() === id) {
+    const pattern = p.getNameNode();
+    if (!Node.isObjectBindingPattern(pattern)) return false;
+    const els = pattern.getElements();
+    return (
+      els.length > 0 &&
+      els.every((e) => {
+        if (e.getDotDotDotToken()) return false;
+        const n = e.getPropertyNameNode() ?? e.getNameNode();
+        return Node.isIdentifier(n) && !!memberOf(n)?.startsWith(`${to}.`);
+      })
+    );
+  }
+  return false;
 }
 
 function isTypePosition(id: Node): boolean {

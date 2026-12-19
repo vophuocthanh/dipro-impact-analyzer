@@ -373,6 +373,7 @@ export const CASES: BenchCase[] = [
         // Member-level symbols (P1.3) of the new namespace.
         "src/messages/en/index.ts#en.practice": ["added"],
         "src/messages/vi.ts#vi.practice": ["added"],
+        "src/messages/vi.ts#vi.practice.title": ["added"],
         "src/messages/en/practice.ts#practice.title": ["added"],
       },
       // Messages (derived type) gained a key; ja must add it. `all`, useT and the components only read.
@@ -667,6 +668,141 @@ export const CASES: BenchCase[] = [
       affected: ["src/features/journal/DeleteButton.tsx#DeleteButton"],
       categories: { "src/features/journal/api.ts#journalApi.remove": ["api"] },
       api: ["DELETE /journal/entries/:id @ src/features/journal/api.ts#journalApi.remove"],
+    },
+  },
+  {
+    name: "27-member-signature-change",
+    covers: "Gate V1: a member's new parameter changes that member only, not users of its siblings",
+    files: {
+      "tsconfig.json": TSCONFIG,
+      "src/api/vocab.ts": `export const vocabApi = {\n  detail: (slug: string) => fetch("/v/" + slug),\n  review: (id: string) => fetch("/r/" + id),\n};\n`,
+      "src/components/Detail.tsx": `import { vocabApi } from "@/api/vocab";\nexport function Detail() { void vocabApi.detail("a"); return <p />; }\n`,
+      "src/components/Review.tsx": `import { vocabApi } from "@/api/vocab";\nexport function Review() { void vocabApi.review("1"); return <p />; }\n`,
+    },
+    change: {
+      "src/api/vocab.ts": `export const vocabApi = {\n  detail: (slug: string, context = "") => fetch("/v/" + slug + context),\n  review: (id: string) => fetch("/r/" + id),\n};\n`,
+    },
+    expect: {
+      changed: { "src/api/vocab.ts#vocabApi.detail": ["signature_changed"] },
+      affected: ["src/components/Detail.tsx#Detail"],
+    },
+  },
+  {
+    name: "28-nested-object-key-added",
+    covers: "Gate V1: a key added to a nested group (`queryKeys.vocabulary.x`) affects no existing reader",
+    files: {
+      "tsconfig.json": TSCONFIG,
+      "src/lib/keys.ts": `export const queryKeys = {\n  vocabulary: {\n    all: ["vocabulary"] as const,\n    detail: (slug: string) => ["vocabulary", slug] as const,\n  },\n  user: { me: ["me"] as const },\n};\n`,
+      "src/components/List.tsx": `import { queryKeys } from "@/lib/keys";\nexport function List() { return <p>{queryKeys.vocabulary.all.join()}</p>; }\n`,
+      "src/components/Me.tsx": `import { queryKeys } from "@/lib/keys";\nexport function Me() { return <p>{queryKeys.user.me.join()}</p>; }\n`,
+      "src/components/Detail.tsx": `import { queryKeys } from "@/lib/keys";\nexport function Detail() { return <p>{queryKeys.vocabulary.detail("a").join()}</p>; }\n`,
+    },
+    change: {
+      "src/lib/keys.ts": `export const queryKeys = {\n  vocabulary: {\n    all: ["vocabulary"] as const,\n    detail: (slug: string) => ["vocabulary", "detail", slug] as const,\n    topics: ["vocabulary", "topics"] as const,\n  },\n  user: { me: ["me"] as const },\n};\n`,
+    },
+    expect: {
+      changed: {
+        "src/lib/keys.ts#queryKeys.vocabulary": ["members_added"],
+        "src/lib/keys.ts#queryKeys.vocabulary.detail": ["body_changed"],
+        "src/lib/keys.ts#queryKeys.vocabulary.topics": ["added"],
+      },
+      affected: ["src/components/Detail.tsx#Detail"],
+    },
+  },
+  {
+    name: "29-formatting-and-comments-only",
+    covers: "Gate V1: dropping semicolons, quote style, reflowing and editing comments is not a code change",
+    files: {
+      "tsconfig.json": TSCONFIG,
+      "src/lib/http.ts": `/** Client. */\nexport function request(url: string = "", o: { a?: number } = {}) {\n  const u = url.trim();\n  return fetch(u, { method: "GET", credentials: "include", });\n}\nexport interface Dto {\n  id: string;\n  title: string;\n}\n`,
+      "src/components/Card.tsx": `import { request, type Dto } from "@/lib/http";\nexport function Card(p: { d: Dto }) { void request("/x"); return <p>{p.d.title}</p>; }\n`,
+    },
+    change: {
+      "src/lib/http.ts": `// HTTP client (no semicolons now)\nexport function request(url: string = '', o: { a?: number; } = {}) {\n  const u = url.trim()\n  return fetch(u, {\n    method: 'GET',\n    credentials: 'include'\n  })\n}\nexport interface Dto {\n  /** Stable id */\n  id: string\n  /** English fallback */\n  title: string\n}\n`,
+    },
+    expect: { changed: {}, affected: [] },
+  },
+  {
+    name: "30-typed-object-member-and-spread",
+    covers:
+      "Gate V1: `meta: Metadata` read as `meta.og` (checker resolves to the type) and `...meta` both see a member change",
+    files: {
+      "tsconfig.json": TSCONFIG,
+      "src/config/meta.ts": `export interface Metadata { title?: string; og?: { image?: string } }\nexport const site = { og: "/og", name: "a" };\nexport const defaultMeta: Metadata = {\n  title: site.name,\n  og: { image: site.og },\n};\n`,
+      "src/app/layout.tsx": `import { defaultMeta } from "@/config/meta";\nexport function generateMetadata() { return { ...defaultMeta, og: { ...defaultMeta.og } }; }\nexport default function Layout() { return <html />; }\n`,
+      "src/app/page.tsx": `import { site } from "@/config/meta";\nexport default function Page() { return <h1>{site.name}</h1>; }\n`,
+    },
+    change: {
+      "src/config/meta.ts": `export interface Metadata { title?: string; og?: { image?: string } }\nexport const site = { og: "/og?v=2", name: "a" };\nexport const defaultMeta: Metadata = {\n  title: site.name,\n  og: { image: site.og },\n};\n`,
+    },
+    expect: {
+      changed: { "src/config/meta.ts#site.og": ["body_changed"] },
+      affected: [
+        "src/config/meta.ts#defaultMeta.og",
+        "src/config/meta.ts#defaultMeta.og.image",
+        "src/app/layout.tsx#generateMetadata",
+      ],
+      routes: ["src/app/layout.tsx", "src/app/page.tsx"],
+    },
+  },
+  {
+    name: "31-nested-interface-field-added",
+    covers: "Gate V1: a field added inside a nested `{ ... }` of an interface is an extension; readers are unaffected",
+    files: {
+      "tsconfig.json": TSCONFIG,
+      "src/types/settings.ts": `export interface Settings {\n  theme: string;\n  notifications: { email: boolean };\n}\n`,
+      "src/components/Theme.tsx": `import type { Settings } from "@/types/settings";\nexport function Theme(p: { s: Settings }) { return <p>{p.s.theme}</p>; }\n`,
+      "src/lib/defaults.ts": `import type { Settings } from "@/types/settings";\nexport const defaults: Settings = { theme: "light", notifications: { email: true } };\n`,
+    },
+    change: {
+      "src/types/settings.ts": `export interface Settings {\n  theme: string;\n  notifications: { email: boolean; push: boolean };\n}\n`,
+    },
+    expect: {
+      changed: { "src/types/settings.ts#Settings": ["members_added"] },
+      // `defaults` spells out a Settings literal: it must add `push`. Theme only reads.
+      affected: ["src/lib/defaults.ts#defaults"],
+    },
+  },
+  {
+    name: "32-method-called-through-interface",
+    covers:
+      "Gate V1: provider.speak() through an interface reaches the class only at runtime; the factory that hands out instances carries the change",
+    files: {
+      "tsconfig.json": TSCONFIG,
+      "src/audio/provider.ts": [
+        `export interface AudioProvider { speak(text: string): void; stop(): void }`,
+        `export class TtsProvider implements AudioProvider {`,
+        `  speak(text: string) { console.log(text); }`,
+        `  stop() {}`,
+        `}`,
+        `export function getProvider(): AudioProvider { return new TtsProvider(); }`,
+        `export function sayNow(text: string) { new TtsProvider().stop(); return text; }`,
+        ``,
+      ].join("\n"),
+      "src/hooks/useSpeech.ts": `import { getProvider } from "@/audio/provider";\nexport function useSpeech() { return (t: string) => getProvider().speak(t); }\n`,
+      "src/components/Speaker.tsx": `import { useSpeech } from "@/hooks/useSpeech";\nexport function Speaker() { const say = useSpeech(); return <button onClick={() => say("hi")} />; }\n`,
+      "src/components/Quiet.tsx": `import { sayNow } from "@/audio/provider";\nexport function Quiet() { return <p>{sayNow("x")}</p>; }\n`,
+    },
+    change: {
+      "src/audio/provider.ts": [
+        `export interface AudioProvider { speak(text: string): void; stop(): void }`,
+        `export class TtsProvider implements AudioProvider {`,
+        `  speak(text: string) { console.log(text.toUpperCase()); }`,
+        `  stop() {}`,
+        `}`,
+        `export function getProvider(): AudioProvider { return new TtsProvider(); }`,
+        `export function sayNow(text: string) { new TtsProvider().stop(); return text; }`,
+        ``,
+      ].join("\n"),
+    },
+    expect: {
+      changed: { "src/audio/provider.ts#TtsProvider.speak": ["body_changed"] },
+      // getProvider hands out instances whose speak() changed; sayNow only calls stop() on its own instance.
+      affected: [
+        "src/audio/provider.ts#getProvider",
+        "src/hooks/useSpeech.ts#useSpeech",
+        "src/components/Speaker.tsx#Speaker",
+      ],
     },
   },
 ];

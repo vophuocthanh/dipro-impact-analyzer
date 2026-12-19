@@ -1,0 +1,28 @@
+{
+  "project": "english",
+  "commit": "b015b9ae92",
+  "subject": "feat: add Open Graph and Twitter image generation for improved sharing experience",
+  "files": 3,
+  "labeler": "claude",
+  "metrics": {
+    "coldMs": 6857,
+    "warmMs": 183,
+    "rssPeakMB": 3153,
+    "indexedFiles": 493,
+    "changedFilesMissing": [],
+    "changedFilesExtra": [],
+    "findings": 0,
+    "findingsWithoutEvidence": 0,
+    "unsupportedConstructs": 0,
+    "unsupportedNotInLimits": []
+  },
+  "items": [
+    {
+      "key": "route:/ src/app/(marketing)/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    }
+  ]
+}

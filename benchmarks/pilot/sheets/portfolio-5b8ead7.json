@@ -1,0 +1,64 @@
+{
+  "project": "portfolio",
+  "commit": "5b8ead7e73",
+  "subject": "feat: update SpeechBubble component to use dynamic avatar images based on bubble position",
+  "files": 3,
+  "labeler": "claude",
+  "metrics": {
+    "coldMs": 3286,
+    "warmMs": 124,
+    "rssPeakMB": 3119,
+    "indexedFiles": 53,
+    "changedFilesMissing": [],
+    "changedFilesExtra": [],
+    "findings": 4,
+    "findingsWithoutEvidence": 0,
+    "unsupportedConstructs": 0,
+    "unsupportedNotInLimits": []
+  },
+  "items": [
+    {
+      "key": "component:src/app/[locale]/client-page.tsx#Home",
+      "kind": "component",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": ["src/components/home/SpeechBubble.tsx#SpeechBubble", "src/app/[locale]/client-page.tsx#Home"]
+    },
+    {
+      "key": "component:src/app/[locale]/page.tsx#HomePage",
+      "kind": "component",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/components/home/SpeechBubble.tsx#SpeechBubble",
+        "src/app/[locale]/client-page.tsx#Home",
+        "src/app/[locale]/page.tsx#HomePage"
+      ]
+    },
+    {
+      "key": "component:src/components/home/SpeechBubble.tsx#default",
+      "kind": "component",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/components/home/SpeechBubble.tsx#SpeechBubble",
+        "src/components/home/SpeechBubble.tsx#default"
+      ]
+    },
+    {
+      "key": "route:/[locale] src/app/[locale]/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/components/home/SpeechBubble.tsx#SpeechBubble",
+        "src/app/[locale]/client-page.tsx#Home",
+        "src/app/[locale]/page.tsx#HomePage"
+      ]
+    }
+  ]
+}
