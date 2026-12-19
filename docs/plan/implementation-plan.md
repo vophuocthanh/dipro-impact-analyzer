@@ -11,17 +11,17 @@
 
 Ký hiệu: ✅ xong · 🟡 xong một phần (lý do ghi ở phase) · ⬜ chưa làm. Mỗi task trong §4 mang cùng ký hiệu.
 
-| Phase                     | Trạng thái | Branch                                   | Ghi chú                                                       |
-| ------------------------- | ---------- | ---------------------------------------- | ------------------------------------------------------------- |
-| P0 Nền tảng               | ✅         | (commit đầu)                             | Branch chính là `dev`, không phải `develop`                   |
-| P1 Accuracy core          | ✅         | `feature/phase-1-accuracy`               |                                                               |
-| P2 Project/Classification | ✅         | `feature/phase-2-project-classification` | P2.2 🟡: chưa có `entryPoints` trong config                   |
-| P3 Backend API            | ✅         | `feature/phase-3-api`                    | P3.6 🟡: snapshot ở cache đĩa, chưa có bảng `changed_symbols` |
-| P4 Dashboard V1           | ✅         | `feature/phase-4-dashboard`              |                                                               |
-| Gate V1                   | ✅ Đạt     | `feature/gate-v1-pilot`                  | Còn chờ dev xác nhận nhãn trong `benchmarks/pilot/sheets/`    |
-| P5 State/Test/Risk        | ✅         | `feature/phase-5-state-test-risk`        | Đã merge vào `dev`                                            |
-| P6 AI layer               | ✅         | `feature/phase-6-ai-layer`               | Đã lên `dev`; P6.7 🟡: eval thật chờ credential + QA chấm     |
-| P7 Team platform          | 🟡         | `feature/phase-7-history-ci`             | Đợt 1: P7.1–P7.3 ✅; P7.4–P7.7 ⬜                             |
+| Phase                     | Trạng thái | Branch                                                      | Ghi chú                                                       |
+| ------------------------- | ---------- | ----------------------------------------------------------- | ------------------------------------------------------------- |
+| P0 Nền tảng               | ✅         | (commit đầu)                                                | Branch chính là `dev`, không phải `develop`                   |
+| P1 Accuracy core          | ✅         | `feature/phase-1-accuracy`                                  |                                                               |
+| P2 Project/Classification | ✅         | `feature/phase-2-project-classification`                    | P2.2 🟡: chưa có `entryPoints` trong config                   |
+| P3 Backend API            | ✅         | `feature/phase-3-api`                                       | P3.6 🟡: snapshot ở cache đĩa, chưa có bảng `changed_symbols` |
+| P4 Dashboard V1           | ✅         | `feature/phase-4-dashboard`                                 |                                                               |
+| Gate V1                   | ✅ Đạt     | `feature/gate-v1-pilot`                                     | Còn chờ dev xác nhận nhãn trong `benchmarks/pilot/sheets/`    |
+| P5 State/Test/Risk        | ✅         | `feature/phase-5-state-test-risk`                           | Đã merge vào `dev`                                            |
+| P6 AI layer               | ✅         | `feature/phase-6-ai-layer`                                  | Đã lên `dev`; P6.7 🟡: eval thật chờ credential + QA chấm     |
+| P7 Team platform          | 🟡         | `feature/phase-7-history-ci`, `feature/phase-7-cli-package` | P7.1–P7.3, P7.7 ✅; P7.4–P7.6 ⬜                              |
 
 ## 1. Hiện trạng so với plan gốc
 
@@ -371,21 +371,21 @@ snapshot ở cache đĩa thay vì bảng blob; `changed_symbols`/`finding_feedba
 - P6.6: tab "AI & kế hoạch test", xuất kế hoạch test ra Markdown/CSV.
 - P6.7 🟡: harness eval (`pnpm --filter @dipro/benchmarks ai-eval`) đã chạy được với provider giả trên 20 case. **Chưa chạy với Claude thật** vì máy chưa có credential và việc này tốn token. QA chưa chấm kịch bản test.
 
-### Phase 7 — V3: Team platform (≥ 4 tuần) — 🟡 Đợt 1 xong (lịch sử + CI), phần còn lại chưa làm
+### Phase 7 — V3: Team platform (≥ 4 tuần) — 🟡 Xong lịch sử, CI và đóng gói CLI; GitHub App, worker, team chưa làm
 
 GitHub App (PR → phân tích tự động, comment báo cáo khi được bật), GitLab MR, CI action dùng CLI, history + so sánh (M06.8, M11.9), team/permission, Postgres dùng chung + worker có quyền truy cập repo (không để web server đọc filesystem của từng dev), BullMQ khi nhiều worker.
 
 Đợt 1 (2026-12-19) làm phần không cần AI và không cần hạ tầng mới, theo ADR-014. Gate V2 vẫn chờ eval P6.7.
 
-| Task    | Mô tả                                                                                                                                                                       | AC                                                                         |
-| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| ✅ P7.1 | So sánh hai run (M06.8, M11.9): vùng ảnh hưởng, route, symbol thay đổi, risk mới/mất/đổi mức. `GET /analyses/:id/compare?with=`; dashboard chọn 2 run ở trang dự án         | Test `application/history`; e2e so sánh 2 run thật                         |
-| ✅ P7.2 | Xu hướng qua nhiều run (M06.8): hay bị ảnh hưởng, hay bị sửa, phụ thuộc chung. `GET /projects/:id/trends`; mục trên trang dự án                                             | Đếm 1 lần/run, chỉ symbol ở ≥ 2 run (test)                                 |
-| ✅ P7.3 | CI dùng CLI: `dipro-impact ci` cho GitHub Actions + GitLab CI; báo cáo file, job summary, comment chỉ khi `--comment` (sửa comment cũ), `--fail-on`. Hướng dẫn `docs/ci.md` | Test đọc env CI, upsert comment (API giả lập); chạy thật trên repo english |
-| ⬜ P7.4 | GitHub App + webhook: PR mở/cập nhật → phân tích tự động trên server dùng chung                                                                                             | Cần URL công khai, App đã đăng ký                                          |
-| ⬜ P7.5 | Postgres dùng chung + worker clone repo (web server không đọc filesystem của dev); BullMQ khi nhiều worker                                                                  |                                                                            |
-| ⬜ P7.6 | Team, đăng nhập, phân quyền (Developer/Tester/Reviewer/Admin), Team Report                                                                                                  | Thay token đơn                                                             |
-| ⬜ P7.7 | Đóng gói CLI (npm package hoặc Docker image) để CI không phải checkout repo này                                                                                             |                                                                            |
+| Task    | Mô tả                                                                                                                                                                       | AC                                                                                        |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| ✅ P7.1 | So sánh hai run (M06.8, M11.9): vùng ảnh hưởng, route, symbol thay đổi, risk mới/mất/đổi mức. `GET /analyses/:id/compare?with=`; dashboard chọn 2 run ở trang dự án         | Test `application/history`; e2e so sánh 2 run thật                                        |
+| ✅ P7.2 | Xu hướng qua nhiều run (M06.8): hay bị ảnh hưởng, hay bị sửa, phụ thuộc chung. `GET /projects/:id/trends`; mục trên trang dự án                                             | Đếm 1 lần/run, chỉ symbol ở ≥ 2 run (test)                                                |
+| ✅ P7.3 | CI dùng CLI: `dipro-impact ci` cho GitHub Actions + GitLab CI; báo cáo file, job summary, comment chỉ khi `--comment` (sửa comment cũ), `--fail-on`. Hướng dẫn `docs/ci.md` | Test đọc env CI, upsert comment (API giả lập); chạy thật trên repo english                |
+| ⬜ P7.4 | GitHub App + webhook: PR mở/cập nhật → phân tích tự động trên server dùng chung                                                                                             | Cần URL công khai, App đã đăng ký                                                         |
+| ⬜ P7.5 | Postgres dùng chung + worker clone repo (web server không đọc filesystem của dev); BullMQ khi nhiều worker                                                                  |                                                                                           |
+| ⬜ P7.6 | Team, đăng nhập, phân quyền (Developer/Tester/Reviewer/Admin), Team Report                                                                                                  | Thay token đơn                                                                            |
+| ✅ P7.7 | Đóng gói CLI: package npm `@dipro/impact-cli` (bundle `@dipro/*` bằng esbuild), phát hành `.tgz` qua GitHub Releases khi push tag `cli-v*` (ADR-015)                        | Cài từ `.tgz` ngoài monorepo, `ci` cho kết quả giống bản source; CI kiểm tra mỗi lần push |
 
 ---
 

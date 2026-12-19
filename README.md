@@ -128,7 +128,8 @@ Off by default; everything above works without it. To turn it on, sign in once (
 
 - **Compare two runs** of a project: impact found newly, impact gone, risks that appeared, went away or changed level (M06.8, M11.9). Dashboard: tick two completed runs on the project page. API: `GET /analyses/:id/compare?with=<otherId>`.
 - **Trends** over the latest completed runs: symbols affected again and again, changed again and again, and shared dependencies that carry changes. Project page, or `GET /projects/:id/trends?runs=20`.
-- **CI**: `pnpm cli ci` analyzes a GitHub pull request or GitLab merge request from the CI environment, writes the report and job summary, posts one comment only with `--comment`, fails only with `--fail-on`. Setup: [docs/ci.md](docs/ci.md), decision: [ADR-014](docs/adr/ADR-014-history-and-ci.md).
+- **CI**: `dipro-impact ci` (in this repo: `pnpm cli ci`) analyzes a GitHub pull request or GitLab merge request from the CI environment, writes the report and job summary, posts one comment only with `--comment`, fails only with `--fail-on`. Setup: [docs/ci.md](docs/ci.md), decision: [ADR-014](docs/adr/ADR-014-history-and-ci.md).
+- **Packaged CLI**: `pnpm --filter @dipro/cli package` builds `apps/cli/dist/dipro-impact-cli-<version>.tgz` (npm package `@dipro/impact-cli`, install with `npm install -g <file or URL>`); pushing a tag `cli-v<version>` attaches it to a GitHub release ([ADR-015](docs/adr/ADR-015-cli-package.md)).
 
 ## Not yet built (per roadmap)
 

@@ -13,8 +13,23 @@ Lệnh `dipro-impact ci` phân tích một pull request (GitHub Actions) hoặc 
 Yêu cầu:
 
 - **Đủ lịch sử git** để tìm merge-base: GitHub `fetch-depth: 0`, GitLab `GIT_DEPTH: 0`.
-- Node ≥ 22.18 và pnpm. CLI chưa được đóng gói, nên pipeline checkout repo DIPRO Impact Analyzer bên cạnh repo dự án.
+- Node ≥ 22.18.
 - `-p` trỏ tới thư mục dự án; với monorepo là thư mục con (ví dụ `apps/web`).
+
+## Cài CLI
+
+CLI là package npm `@dipro/impact-cli` (lệnh `dipro-impact`), phát hành dưới dạng file `.tgz` trên GitHub Releases của repo này. Không cần checkout repo hay cài pnpm.
+
+```bash
+# Repo public: cài thẳng từ URL của release
+npm install -g https://github.com/<owner>/dipro-impact-analyzer/releases/download/cli-v0.7.0/dipro-impact-cli-0.7.0.tgz
+
+# Repo private: tải bằng gh (token chỉ cần quyền đọc repo này), rồi cài file
+gh release download cli-v0.7.0 -R <owner>/dipro-impact-analyzer -p "*.tgz"
+npm install -g ./dipro-impact-cli-0.7.0.tgz
+```
+
+Phát hành bản mới (người bảo trì): tăng `version` trong `apps/cli/package.json`, merge, rồi push tag `cli-v<version>`. Workflow `release-cli.yml` build và đính kèm file `.tgz`. Build thử trên máy: `pnpm --filter @dipro/cli package` (ra `apps/cli/dist/`).
 
 ## GitHub Actions
 
@@ -34,23 +49,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          path: app
           fetch-depth: 0
-      - uses: actions/checkout@v4
-        with:
-          repository: <owner>/dipro-impact-analyzer
-          path: dipro
-          token: ${{ secrets.DIPRO_REPO_TOKEN }} # repo private: token chỉ có quyền đọc repo này
-      - uses: pnpm/action-setup@v4
-        with:
-          package_json_file: dipro/package.json
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
-      - run: pnpm install --frozen-lockfile
-        working-directory: dipro
-      - run: pnpm cli ci -p ../app -o ../impact-report.md --comment
-        working-directory: dipro
+          node-version: 22
+      - name: Install DIPRO Impact CLI
+        run: |
+          gh release download cli-v0.7.0 -R <owner>/dipro-impact-analyzer -p "*.tgz" -D "$RUNNER_TEMP"
+          npm install -g "$RUNNER_TEMP"/dipro-impact-cli-*.tgz
+        env:
+          GH_TOKEN: ${{ secrets.DIPRO_REPO_TOKEN }} # đọc release của repo DIPRO; repo public thì cài thẳng từ URL
+      - run: dipro-impact ci -o impact-report.md --comment
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - uses: actions/upload-artifact@v4
@@ -60,24 +69,22 @@ jobs:
           path: impact-report.md
 ```
 
-Base mặc định là `origin/<nhánh đích của PR>`; head là commit merge mà `actions/checkout` tạo cho PR.
+Base mặc định là `origin/<nhánh đích của PR>`; head là commit merge mà `actions/checkout` tạo cho PR. Monorepo thì thêm `-p apps/web`.
 
 ## GitLab CI
 
-`.gitlab-ci.yml` trong repo dự án. Cần biến CI/CD `GITLAB_TOKEN` (project access token, scope `api`, role Reporter trở lên, đánh dấu Masked) khi dùng `--comment`; `CI_JOB_TOKEN` không đăng được note.
+`.gitlab-ci.yml` trong repo dự án. Cần biến CI/CD `GITLAB_TOKEN` (project access token, scope `api`, role Reporter trở lên, đánh dấu Masked) khi dùng `--comment`; `CI_JOB_TOKEN` không đăng được note. `DIPRO_CLI_URL` là URL file `.tgz` mà runner tải được (release public, hoặc bản sao trong Generic Package Registry của GitLab).
 
 ```yaml
 impact:
-  image: node:24
+  image: node:22
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
   variables:
     GIT_DEPTH: 0
   script:
-    - corepack enable
-    - git clone --depth 1 https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.example.com/tools/dipro-impact-analyzer.git /dipro
-    - cd /dipro && pnpm install --frozen-lockfile
-    - pnpm cli ci -p "$CI_PROJECT_DIR" -o "$CI_PROJECT_DIR/impact-report.md" --comment
+    - npm install -g "$DIPRO_CLI_URL"
+    - dipro-impact ci -o impact-report.md --comment
   artifacts:
     when: always
     paths: [impact-report.md]
@@ -88,7 +95,8 @@ Base mặc định là `CI_MERGE_REQUEST_DIFF_BASE_SHA` (đúng diff mà tab "Ch
 ## Ngoài CI
 
 ```bash
-pnpm cli ci -p /path/to/project --base origin/dev   # không có PR/MR: chỉ ghi báo cáo, --comment bị bỏ qua
+dipro-impact ci -p /path/to/project --base origin/dev   # không có PR/MR: chỉ ghi báo cáo, --comment bị bỏ qua
+# Trong repo này, không cần cài: pnpm cli ci -p /path/to/project --base origin/dev
 ```
 
 ## Giới hạn

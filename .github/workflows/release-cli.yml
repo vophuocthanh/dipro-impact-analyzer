@@ -1,0 +1,26 @@
+# P7.7: push a tag cli-v<version> (matching apps/cli/package.json) to publish the CLI tarball as a GitHub release.
+name: Release CLI
+on:
+  push:
+    tags: ["cli-v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Tag matches the package version
+        run: test "cli-v$(node -p "require('./apps/cli/package.json').version")" = "$GITHUB_REF_NAME"
+      - run: pnpm --filter @dipro/cli package
+      - run: gh release create "$GITHUB_REF_NAME" apps/cli/dist/dipro-impact-cli-*.tgz --title "CLI $GITHUB_REF_NAME" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
