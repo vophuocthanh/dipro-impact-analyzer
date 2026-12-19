@@ -15,5 +15,6 @@
 | [011](ADR-011-member-precision.md)            | Cấp member: text chuẩn hóa, shape chỉ gồm tên member, cạnh tới member, gọi qua interface      | Accepted   |
 | [012](ADR-012-state-and-risk.md)              | State dùng chung qua khóa (Redux, Context, TanStack Query), Risk Engine theo luật             | Accepted   |
 | [013](ADR-013-ai-insights.md)                 | Lớp AI: một lần gọi có cấu trúc, mọi nhận định gắn bằng chứng, không gửi source mặc định      | Accepted   |
+| [014](ADR-014-history-and-ci.md)              | Lịch sử: so sánh run và xu hướng tính từ kết quả đã lưu; CI là lệnh CLI, comment khi bật      | Accepted   |
 
 Mẫu: Context → Options → Decision → Consequences. Đổi quyết định = ADR mới "Supersedes ADR-xxx", không sửa ADR cũ.

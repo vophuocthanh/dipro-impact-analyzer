@@ -1,7 +1,8 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { use } from "react";
+import { use, useState } from "react";
+import { Trends } from "@/features/history/trends";
 import { NewAnalysis } from "@/features/projects/new-analysis";
 import { StatusText } from "@/features/analysis/status";
 import { api } from "@/lib/api";
@@ -24,6 +25,9 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
     refetchInterval: (q) =>
       q.state.data?.some((r) => r.status === "pending" || r.status === "running") ? 2000 : false,
   });
+  const [picked, setPicked] = useState<string[]>([]);
+  const toggle = (runId: string) =>
+    setPicked((p) => (p.includes(runId) ? p.filter((x) => x !== runId) : [...p, runId].slice(-2)));
   if (project.isError) return <p className="text-pencil">{project.error.message}</p>;
   const p = project.data;
   const prof = p?.profile;
@@ -45,9 +49,24 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
       </div>
 
       <section className="mt-10" aria-labelledby="history">
-        <h2 id="history" className="text-lg font-semibold">
-          Lịch sử phân tích
-        </h2>
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
+          <h2 id="history" className="text-lg font-semibold">
+            Lịch sử phân tích
+          </h2>
+          {picked.length === 2 ? (
+            <Link
+              href={`/projects/${id}/compare?a=${picked[0]}&b=${picked[1]}`}
+              className="rounded bg-ink px-3 py-1.5 text-sm text-sheet"
+            >
+              So sánh 2 lần đã chọn
+            </Link>
+          ) : (
+            runs.data &&
+            runs.data.filter((r) => r.status === "completed").length > 1 && (
+              <p className="text-sm text-muted">Chọn 2 lần đã xong để so sánh.</p>
+            )
+          )}
+        </div>
         {runs.data?.length === 0 && (
           <p className="mt-2 text-sm text-muted">Chưa có lần phân tích nào. Bắt đầu ở form phía trên.</p>
         )}
@@ -55,6 +74,9 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
           <table className="mt-3 w-full text-left text-sm">
             <thead className="border-b border-rule text-[13px] text-muted">
               <tr>
+                <th className="w-8 py-2">
+                  <span className="sr-only">Chọn để so sánh</span>
+                </th>
                 <th className="py-2 font-medium">So sánh</th>
                 <th className="py-2 font-medium">Trạng thái</th>
                 <th className="hidden py-2 font-medium sm:table-cell">Commit</th>
@@ -64,6 +86,16 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
             <tbody className="divide-y divide-rule">
               {runs.data.map((r) => (
                 <tr key={r.id} className="hover:bg-sheet">
+                  <td className="py-2.5">
+                    {r.status === "completed" && (
+                      <input
+                        type="checkbox"
+                        checked={picked.includes(r.id)}
+                        onChange={() => toggle(r.id)}
+                        aria-label={`Chọn ${r.baseRef} ← ${r.headRef} để so sánh`}
+                      />
+                    )}
+                  </td>
                   <td className="py-2.5">
                     <Link
                       href={`/analyses/${r.id}`}
@@ -85,6 +117,8 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
           </table>
         )}
       </section>
+
+      <Trends projectId={id} />
     </div>
   );
 }

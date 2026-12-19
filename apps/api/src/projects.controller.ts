@@ -11,6 +11,7 @@ import {
   type FeedbackResponse,
   GraphQuery,
   ListAnalysesQuery,
+  TrendsQuery,
   NodeQuery,
   PathQuery,
   ReindexBody,
@@ -101,6 +102,11 @@ export class ProjectsController {
   @Get(":id/analyses")
   analyses(@Param("id") id: string, @Query() q: unknown) {
     return this.svc.listAnalyses(id, parse(ListAnalysesQuery, q).limit);
+  }
+
+  @Get(":id/trends")
+  trends(@Param("id") id: string, @Query() q: unknown) {
+    return this.svc.getTrends(id, parse(TrendsQuery, q).runs);
   }
 
   @Put(":id/feedback/:fingerprint")

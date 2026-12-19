@@ -490,3 +490,36 @@ export interface AiInsights {
   omitted: { budget: number; secrets: number };
   usage?: { inputTokens: number; outputTokens: number };
 }
+
+// ---- Phase 7: history and comparison (M06.8, M11.9) ----
+
+export interface ComparedSymbol {
+  symbolId: string;
+  kind: SymbolKind;
+  filePath: string;
+}
+/** What differs between an earlier and a later run of the same project. */
+export interface RunComparison {
+  affected: { added: ComparedSymbol[]; removed: ComparedSymbol[]; unchanged: number };
+  routes: { added: Route[]; removed: Route[]; unchanged: number };
+  changedSymbols: { added: string[]; removed: string[]; unchanged: number };
+  risks: {
+    added: { symbolId: string; level: RiskLevel; score: number }[];
+    removed: { symbolId: string; level: RiskLevel; score: number }[];
+    levelChanged: { symbolId: string; from: RiskLevel; to: RiskLevel }[];
+  };
+}
+export interface RecurringSymbol extends ComparedSymbol {
+  /** Runs it appears in, out of `ProjectTrends.runs`. */
+  runs: number;
+}
+/** Across the latest completed runs of a project. Only symbols seen in at least two runs. */
+export interface ProjectTrends {
+  runs: number;
+  /** Affected again and again by different changes. */
+  recurringAffected: RecurringSymbol[];
+  /** Changed in many runs (churn). */
+  recurringChanged: RecurringSymbol[];
+  /** In the middle of many impact paths: shared dependencies that carry changes to other code. */
+  sharedDependencies: RecurringSymbol[];
+}

@@ -6,6 +6,7 @@ import { AppError, type AnalysisEvents, type Services } from "@dipro/application
 import {
   API_PREFIX,
   type AnalysisStatusResponse,
+  CompareQuery,
   FileDiffQuery,
   type FileDiffResponse,
   ImpactsQuery,
@@ -85,6 +86,11 @@ export class AnalysesController {
   @Get(":id/risks")
   risks(@Param("id") id: string) {
     return this.svc.getRisks(id);
+  }
+
+  @Get(":id/compare")
+  compare(@Param("id") id: string, @Query() q: unknown) {
+    return this.svc.compareAnalyses(id, parse(CompareQuery, q).with);
   }
 
   @Get(":id/insights")

@@ -11,6 +11,7 @@ import {
 import { AppError, notFound } from "./errors.ts";
 import type { AnalysisEvents } from "./events.ts";
 import { findPath, queryGraph } from "./graph-query.ts";
+import { compareResults, projectTrends } from "./history.ts";
 import type { AiPort, AnalyzerPort, JobRunnerPort, RepositoryPort, StoragePort } from "./ports.ts";
 import { redactSource } from "./save-analysis.ts";
 
@@ -187,6 +188,23 @@ export function createServices(d: ServiceDeps) {
       storage.listRuns(projectId, limit)
     ),
     getAnalysis: run,
+    /** M06.8 / M11.9: two completed runs of one project, ordered earlier → later whatever order they are given in. */
+    async compareAnalyses(id: string, otherId: string) {
+      const [a, b] = await Promise.all([run(id), run(otherId)]);
+      if (a.projectId !== b.projectId) throw new AppError("invalid", "runs belong to different projects");
+      const [earlier, later] = a.createdAt <= b.createdAt ? [a, b] : [b, a];
+      const [re, rl] = await Promise.all([result(earlier.id), result(later.id)]);
+      return { earlier, later, ...compareResults(re, rl) };
+    },
+    /** M06.8 across the latest completed runs of a project. */
+    async getTrends(projectId: string, runs = 20) {
+      await project(projectId);
+      const done = (await storage.listRuns(projectId, 200)).filter((r) => r.status === "completed").slice(0, runs);
+      const results = (await Promise.all(done.map((r) => storage.getRunResult(r.id)))).filter(
+        (r): r is AnalysisResult => r !== null,
+      );
+      return projectTrends(results);
+    },
     async cancelAnalysis(id: string) {
       const r = await run(id);
       if (!UNFINISHED.has(r.status)) throw new AppError("conflict", `analysis is already ${r.status}`);

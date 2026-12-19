@@ -1,6 +1,7 @@
 import type {
   AnalysisStatusResponse,
   ChangesResponse,
+  CompareResponse,
   CreateAnalysisBody,
   CreateAnalysisResponse,
   ErrorResponse,
@@ -14,6 +15,7 @@ import type {
   RisksResponse,
   SourceResponse,
   TestsResponse,
+  TrendsResponse,
 } from "@dipro/contracts";
 import type { AnalysisRecord, AnalysisResult, CodeSymbol, ProjectRecord } from "@dipro/domain";
 
@@ -73,6 +75,8 @@ export const api = {
   impacts: (id: string) => call<ImpactsResponse>("GET", `/analyses/${id}/impacts${q({ limit: 500 })}`),
   tests: (id: string) => call<TestsResponse>("GET", `/analyses/${id}/tests`),
   risks: (id: string) => call<RisksResponse>("GET", `/analyses/${id}/risks`),
+  compare: (id: string, other: string) => call<CompareResponse>("GET", `/analyses/${id}/compare${q({ with: other })}`),
+  trends: (projectId: string) => call<TrendsResponse>("GET", `/projects/${projectId}/trends`),
   insights: (id: string) => call<InsightsResponse>("GET", `/analyses/${id}/insights`),
   generateInsights: (id: string) => call<GenerateInsightsResponse>("POST", `/analyses/${id}/insights`),
   /** Same-origin download link (the proxy adds the token). */
