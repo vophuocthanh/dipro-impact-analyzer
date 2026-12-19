@@ -4,6 +4,11 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
+import { METHOD_METADATA, PATH_METADATA } from "@nestjs/common/constants.js";
+import { RequestMethod } from "@nestjs/common";
+import { API_PREFIX, ROUTES } from "@dipro/contracts";
+import { AnalysesController } from "../src/analyses.controller.ts";
+import { ProjectsController } from "../src/projects.controller.ts";
 import { createApp } from "../src/app.ts";
 
 // Needs a disposable Postgres; CI provides one. Locally: DIPRO_TEST_DATABASE_URL=postgres://...
@@ -52,6 +57,7 @@ describe.skipIf(!DB)("API e2e (P3.3–P3.8)", () => {
       allowedRoots: [root],
       webOrigin: "http://localhost:3000",
       concurrency: 1,
+      maxQueue: 20,
       databaseUrl: DB!,
     }));
     await app.getHttpAdapter().getInstance().ready();
@@ -109,6 +115,44 @@ describe.skipIf(!DB)("API e2e (P3.3–P3.8)", () => {
     expect((await call("GET", `/projects/${project.id}/branches`)).json().map((b: { name: string }) => b.name)).toEqual(
       ["main"],
     );
+  });
+
+  it("joins identical simultaneous requests over HTTP", async () => {
+    const project = (await call("POST", "/projects", { path: repo })).json();
+    const body = { base: "HEAD~1", head: "HEAD", maxDepth: 7 };
+    const res = await Promise.all([1, 2, 3].map(() => call("POST", `/projects/${project.id}/analyses`, body)));
+    const ids = res.map((r) => r.json().analysis.id);
+    expect(new Set(ids).size).toBe(1);
+    expect(res.map((r) => r.json().reused).sort()).toEqual([false, true, true]);
+    await app.inject({ method: "GET", url: `/api/v1/analyses/${ids[0]}/events?token=${TOKEN}` }); // wait for the end
+  });
+
+  it("documents exactly the routes it serves (OpenAPI)", async () => {
+    const docs = await app.inject({ method: "GET", url: "/api/docs/json" }); // public: no token
+    expect(docs.statusCode).toBe(200);
+    const doc = docs.json();
+    expect(doc.openapi).toBe("3.1.0");
+    const ui = await app.inject({ method: "GET", url: "/api/docs" });
+    expect(ui.headers["content-type"]).toContain("text/html");
+    // Assets come from node_modules, not a CDN: the docs work offline.
+    expect((await app.inject({ method: "GET", url: "/api/docs/static/swagger-ui-bundle.js" })).statusCode).toBe(200);
+
+    // What Nest registered, read from the controllers' decorator metadata.
+    const served = new Set<string>();
+    for (const c of [ProjectsController, AnalysesController]) {
+      const base = Reflect.getMetadata(PATH_METADATA, c) as string;
+      for (const name of Object.getOwnPropertyNames(c.prototype)) {
+        const fn = (c.prototype as unknown as Record<string, object>)[name]!;
+        const path = Reflect.getMetadata(PATH_METADATA, fn) as string | undefined;
+        if (path === undefined || name === "constructor") continue;
+        const method = RequestMethod[Reflect.getMetadata(METHOD_METADATA, fn) as number]!.toLowerCase();
+        served.add(`${method} ${`${base}/${path}`.replace(/\/+$/, "")}`);
+      }
+    }
+    served.add(`get ${API_PREFIX}/health`);
+    const documented = new Set(ROUTES.map((r) => `${r.method} ${API_PREFIX}${r.path}`));
+    expect([...documented].sort()).toEqual([...served].sort());
+    expect(Object.values(doc.paths).flatMap((p) => Object.keys(p as object)).length).toBe(ROUTES.length);
   });
 
   it("answers 404 for unknown or malformed ids", async () => {

@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { gunzipSync, gzipSync } from "node:zlib";
@@ -28,7 +28,8 @@ export async function loadIndex(dir: string, key: string): Promise<CodeIndex | n
 export async function saveIndex(dir: string, key: string, index: CodeIndex): Promise<void> {
   await mkdir(dir, { recursive: true });
   const data: Serialized = { ...index, symbols: [...index.symbols.values()] };
-  const tmp = join(dir, `${key}.${process.pid}.tmp`);
+  // Unique per writer: worker threads share one pid, and two of them may index the same commit at once.
+  const tmp = join(dir, `${key}.${randomUUID()}.tmp`);
   await writeFile(tmp, gzipSync(JSON.stringify(data)));
   await rename(tmp, join(dir, `${key}.json.gz`)); // atomic: readers never see a partial file
 }

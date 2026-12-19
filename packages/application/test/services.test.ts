@@ -48,7 +48,7 @@ const RESULT = {
   untestedSymbols: [],
 } as unknown as AnalysisResult;
 
-function setup(analyze: AnalyzerPort["analyze"] = async () => RESULT) {
+function setup(analyze: AnalyzerPort["analyze"] = async () => RESULT, maxQueue?: number) {
   const mem = memoryStorage();
   const jobs = new InProcessJobRunner(1);
   const events = new AnalysisEvents();
@@ -72,6 +72,7 @@ function setup(analyze: AnalyzerPort["analyze"] = async () => RESULT) {
     jobs,
     events,
     allowedRoots: ["/home/me"],
+    maxQueue,
     repo: {
       realDir: async (p) => real.get(p) ?? null,
       isGitRepo: async () => true,
@@ -145,9 +146,67 @@ describe("analysis lifecycle (P3.4)", () => {
     await jobs.idle();
     expect(await svc.getAnalysis(run.id)).toMatchObject({ status: "failed", error: "boom" });
     await expect(svc.getChanges(run.id)).rejects.toMatchObject({ code: "conflict" });
-    const stale = await mem.storage.createRun({ projectId: p.id, baseRef: "a", headRef: "b" });
+    const stale = await mem.storage.createRun({ id: "stale", projectId: p.id, baseRef: "a", headRef: "b" });
     expect(await svc.interruptUnfinished()).toBe(1);
     expect((await svc.getAnalysis(stale.id)).status).toBe("interrupted");
+  });
+});
+
+describe("several users at once", () => {
+  // Resolves when released, so runs stay unfinished while the test looks at them.
+  const gate = () => {
+    let open!: () => void;
+    const opened = new Promise<void>((r) => (open = r));
+    return { open, analyze: async () => (await opened, RESULT) };
+  };
+
+  it("joins identical simultaneous requests to one run", async () => {
+    const g = gate();
+    const { svc, jobs } = setup(g.analyze);
+    const p = await svc.registerProject("/home/me/repo");
+    const same = await Promise.all([1, 2, 3].map(() => svc.startAnalysis(p.id, { base: "main", head: "feat" })));
+    expect(new Set(same.map((r) => r.id)).size).toBe(1);
+    expect(same.filter((r) => r.reused)).toHaveLength(2);
+    // Different refs, or the working tree (it can change between clicks), get their own run.
+    const other = await svc.startAnalysis(p.id, { base: "main", head: "other" });
+    const wt1 = await svc.startAnalysis(p.id, { base: "main" });
+    const wt2 = await svc.startAnalysis(p.id, { base: "main" });
+    expect(new Set([same[0]!.id, other.id, wt1.id, wt2.id]).size).toBe(4);
+    expect(await svc.analysisStatus(wt2.id)).toMatchObject({ status: "pending", queuePosition: 3 });
+    g.open();
+    await jobs.idle();
+    // Once finished, the same request starts a fresh run.
+    const again = await svc.startAnalysis(p.id, { base: "main", head: "feat" });
+    expect(again.id).not.toBe(same[0]!.id);
+    await jobs.idle();
+  });
+
+  it("refuses new work when the queue is full", async () => {
+    const g = gate();
+    const { svc, jobs } = setup(g.analyze, 2);
+    const p = await svc.registerProject("/home/me/repo");
+    await svc.startAnalysis(p.id, { base: "a", head: "1" }); // running
+    await svc.startAnalysis(p.id, { base: "a", head: "2" }); // queued 1
+    await svc.startAnalysis(p.id, { base: "a", head: "3" }); // queued 2
+    await expect(svc.startAnalysis(p.id, { base: "a", head: "4" })).rejects.toMatchObject({ code: "unavailable" });
+    // Joining an existing run is still allowed: it adds no work.
+    expect((await svc.startAnalysis(p.id, { base: "a", head: "3" })).reused).toBe(true);
+    g.open();
+    await jobs.idle();
+  });
+
+  it("keeps the queue cap when distinct requests arrive at the same moment", async () => {
+    const g = gate();
+    const { svc, jobs } = setup(g.analyze, 2);
+    const p = await svc.registerProject("/home/me/repo");
+    const res = await Promise.allSettled(
+      Array.from({ length: 8 }, (_, i) => svc.startAnalysis(p.id, { base: "a", head: `r${i}` })),
+    );
+    // 1 running + 2 waiting; the other 5 refused, even though all 8 checked the queue before any was queued.
+    expect(res.filter((r) => r.status === "fulfilled")).toHaveLength(3);
+    expect(jobs.queued()).toBe(2);
+    g.open();
+    await jobs.idle();
   });
 });
 

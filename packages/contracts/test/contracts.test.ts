@@ -20,3 +20,15 @@ describe("contracts", () => {
     expect(UpdateProjectBody.safeParse({ config: { redact: true } }).success).toBe(false);
   });
 });
+
+describe("OpenAPI document", () => {
+  it("is a valid OpenAPI 3.1 document whose refs all resolve", async () => {
+    const { default: SwaggerParser } = await import("@apidevtools/swagger-parser");
+    const { openApiDocument, ROUTES } = await import("../src/index.ts");
+    const doc = openApiDocument({ version: "1.0.0" });
+    await expect(SwaggerParser.validate(structuredClone(doc) as never)).resolves.toBeTruthy();
+    const ops = Object.values(doc.paths).flatMap((p) => Object.keys(p));
+    expect(ops).toHaveLength(ROUTES.length);
+    expect(new Set(ROUTES.map((r) => `${r.method} ${r.path}`)).size).toBe(ROUTES.length);
+  });
+});

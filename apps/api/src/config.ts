@@ -12,7 +12,10 @@ export interface ApiConfig {
   allowedRoots: string[];
   /** Exact origin allowed by CORS (the dashboard). */
   webOrigin: string;
+  /** Analyses run at the same time. Each needs ~1–1.5 GB on a mid-size repo (measured, ADR-008). */
   concurrency: number;
+  /** Waiting analyses beyond this get 503. */
+  maxQueue: number;
   databaseUrl: string;
 }
 
@@ -41,7 +44,8 @@ export function loadApiConfig(env = process.env): ApiConfig {
     token: localToken(),
     allowedRoots: roots.filter(existsSync).map((r) => realpathSync(r)),
     webOrigin: env.DIPRO_WEB_ORIGIN ?? "http://localhost:3000",
-    concurrency: Number(env.DIPRO_CONCURRENCY ?? 1),
+    concurrency: Number(env.DIPRO_CONCURRENCY ?? 2),
+    maxQueue: Number(env.DIPRO_MAX_QUEUE ?? 20),
     databaseUrl: env.DATABASE_URL,
   };
 }

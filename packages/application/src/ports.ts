@@ -23,7 +23,8 @@ export interface StoragePort {
   ): Promise<ProjectRecord | null>;
   deleteProject(id: string): Promise<boolean>;
 
-  createRun(run: { projectId: string; baseRef: string; headRef: string }): Promise<AnalysisRecord>;
+  /** `id` is chosen by the caller (a UUID), so the job can be queued before the row exists. */
+  createRun(run: { id: string; projectId: string; baseRef: string; headRef: string }): Promise<AnalysisRecord>;
   updateRun(
     id: string,
     patch: Partial<Pick<AnalysisRecord, "status" | "stage" | "error" | "baseCommit" | "headCommit" | "finishedAt">>,
@@ -80,4 +81,8 @@ export interface JobRunnerPort {
   enqueue(id: string, job: (signal: AbortSignal) => Promise<void>): void;
   /** Aborts a running job or drops a queued one. False if unknown. */
   cancel(id: string): boolean;
+  /** 0 = running, n = n-th in the queue, null = not known to this runner. */
+  position(id: string): number | null;
+  /** Jobs waiting for a slot. */
+  queued(): number;
 }

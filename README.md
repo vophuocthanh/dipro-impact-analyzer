@@ -33,11 +33,15 @@ pnpm cli project reindex /path/to/project     # cache the HEAD snapshot [-r <ref
 
 ```bash
 pnpm --filter @dipro/api dev   # build with SWC, serve http://127.0.0.1:4000/api/v1
+open http://127.0.0.1:4000/api/docs   # Swagger UI (no token needed to read; "Authorize" with the token to try calls)
 ```
+
+OpenAPI 3.1 JSON: `/api/docs/json` (YAML: `/api/docs/yaml`). It is generated from the Zod schemas in `packages/contracts`, and a test checks that it lists exactly the routes the API serves.
 
 - Every request needs `Authorization: Bearer <token>`; the token is `DIPRO_TOKEN` or the generated `~/.dipro/api-token`.
 - Projects can only be registered under `DIPRO_ALLOWED_ROOTS` (comma-separated, default: home directory).
 - CORS allows only `DIPRO_WEB_ORIGIN` (default `http://localhost:3000`).
+- `DIPRO_CONCURRENCY` (default 2) analyses run at once, ~1–1.5 GB each. Up to `DIPRO_MAX_QUEUE` (default 20) wait; beyond that `POST .../analyses` returns 503 with `Retry-After`. An identical unfinished request is joined (`reused: true`) instead of run twice; `GET /analyses/:id/status` gives `queuePosition`.
 - Main routes: `POST /projects {path}`, `POST /projects/:id/analyses {base, head?}` → 202, `GET /analyses/:id/events` (SSE, `?token=`), `/changes`, `/impacts?offset&limit`, `/tests`, `/result`, `/report` (Markdown), `GET /projects/:id/graph?center&depth&limit≤500`, `/projects/:id/nodes/:nodeId[/dependencies|/consumers|/paths?to=]`.
 - Request schemas: `packages/contracts`. API e2e tests need a disposable Postgres: `DIPRO_TEST_DATABASE_URL=postgres://... pnpm test`.
 

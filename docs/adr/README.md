@@ -10,5 +10,6 @@
 | [006](ADR-006-backend.md)                     | NestJS + Fastify adapter + SWC (D2)                                          | Accepted   |
 | [007](ADR-007-delivery-gates.md)              | Gate V1 pilot trước AI; diff viewer react-diff-view (D3, D6)                 | Accepted   |
 | [008](ADR-008-api-runtime-and-persistence.md) | Engine trong worker thread, hủy hợp tác, snapshot ở cache đĩa, migration     | Accepted   |
+| [009](ADR-009-concurrent-analyses.md)         | Nhiều người cùng lúc: concurrency 2, gộp yêu cầu trùng, hàng đợi có giới hạn | Accepted   |
 
 Mẫu: Context → Options → Decision → Consequences. Đổi quyết định = ADR mới "Supersedes ADR-xxx", không sửa ADR cũ.
