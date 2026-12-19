@@ -1,0 +1,20 @@
+{
+  "project": "portfolio",
+  "commit": "24c51d42b8",
+  "subject": "Configure Turbopack settings and add Vercel configuration for build commands",
+  "files": 3,
+  "labeler": "claude",
+  "metrics": {
+    "coldMs": 2962,
+    "warmMs": 132,
+    "rssPeakMB": 3108,
+    "indexedFiles": 43,
+    "changedFilesMissing": [],
+    "changedFilesExtra": [],
+    "findings": 0,
+    "findingsWithoutEvidence": 0,
+    "unsupportedConstructs": 0,
+    "unsupportedNotInLimits": []
+  },
+  "items": []
+}

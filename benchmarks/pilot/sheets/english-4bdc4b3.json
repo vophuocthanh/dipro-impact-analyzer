@@ -1,0 +1,653 @@
+{
+  "project": "english",
+  "commit": "4bdc4b326a",
+  "subject": "feat(vocabulary): enhance vocabulary features with context-aware navigation and usage notes",
+  "files": 13,
+  "labeler": "claude",
+  "metrics": {
+    "coldMs": 12957,
+    "warmMs": 526,
+    "rssPeakMB": 2864,
+    "indexedFiles": 788,
+    "changedFilesMissing": [],
+    "changedFilesExtra": [],
+    "findings": 9,
+    "findingsWithoutEvidence": 0,
+    "unsupportedConstructs": 0,
+    "unsupportedNotInLimits": []
+  },
+  "items": [
+    {
+      "key": "component:src/app/(app)/layout.tsx#AppLayout",
+      "kind": "component",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/components/layout/scroll-to-top-bubble.tsx#ScrollToTopBubble",
+        "src/components/layout/app-shell.tsx#AppShell",
+        "src/app/(app)/layout.tsx#AppLayout"
+      ]
+    },
+    {
+      "key": "component:src/app/(app)/vocabulary/[slug]/page.tsx#VocabularyDetailPage",
+      "kind": "component",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/features/vocabulary/components/vocabulary-detail-view.tsx#VocabularyDetailView",
+        "src/app/(app)/vocabulary/[slug]/page.tsx#VocabularyDetailPage"
+      ]
+    },
+    {
+      "key": "component:src/app/(app)/vocabulary/page.tsx#VocabularyPage",
+      "kind": "component",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/features/vocabulary/components/vocabulary-list-view.tsx#VocabularyListView",
+        "src/app/(app)/vocabulary/page.tsx#VocabularyPage"
+      ]
+    },
+    {
+      "key": "component:src/components/layout/app-shell.tsx#AppShell",
+      "kind": "component",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/components/layout/scroll-to-top-bubble.tsx#ScrollToTopBubble",
+        "src/components/layout/app-shell.tsx#AppShell"
+      ]
+    },
+    {
+      "key": "route:/ src/app/(app)/error.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/ src/app/(app)/layout.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/components/layout/scroll-to-top-bubble.tsx#ScrollToTopBubble",
+        "src/components/layout/app-shell.tsx#AppShell",
+        "src/app/(app)/layout.tsx#AppLayout"
+      ]
+    },
+    {
+      "key": "route:/ src/app/(auth)/layout.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/ src/app/(marketing)/layout.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/ src/app/(marketing)/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/ src/app/error.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/ src/app/layout.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/ src/app/not-found.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/admin src/app/(admin)/admin/layout.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/admin src/app/(admin)/admin/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/admin/grammar src/app/(admin)/admin/grammar/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/admin/grammar/[id] src/app/(admin)/admin/grammar/[id]/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/admin/grammar/new src/app/(admin)/admin/grammar/new/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/admin/lessons src/app/(admin)/admin/lessons/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/admin/lessons/[id] src/app/(admin)/admin/lessons/[id]/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/admin/lessons/new src/app/(admin)/admin/lessons/new/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/admin/listening src/app/(admin)/admin/listening/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/admin/listening/[id] src/app/(admin)/admin/listening/[id]/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/admin/listening/new src/app/(admin)/admin/listening/new/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/admin/quizzes src/app/(admin)/admin/quizzes/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/admin/quizzes/[id] src/app/(admin)/admin/quizzes/[id]/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/admin/quizzes/new src/app/(admin)/admin/quizzes/new/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/admin/scenarios src/app/(admin)/admin/scenarios/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/admin/scenarios/[id] src/app/(admin)/admin/scenarios/[id]/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/admin/scenarios/new src/app/(admin)/admin/scenarios/new/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/admin/vocabulary src/app/(admin)/admin/vocabulary/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/admin/vocabulary/[id] src/app/(admin)/admin/vocabulary/[id]/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/admin/vocabulary/new src/app/(admin)/admin/vocabulary/new/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/bookmarks src/app/(app)/bookmarks/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/community src/app/(app)/community/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/community/[id] src/app/(app)/community/[id]/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/connected-speech src/app/(app)/connected-speech/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/dashboard src/app/(app)/dashboard/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/drills src/app/(app)/drills/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/forgot-password src/app/(auth)/forgot-password/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/grammar src/app/(app)/grammar/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/grammar/[slug] src/app/(app)/grammar/[slug]/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/group src/app/(app)/group/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/journal src/app/(app)/journal/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/leaderboard src/app/(app)/leaderboard/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/learn src/app/(app)/learn/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/learn/lessons/[slug] src/app/(app)/learn/lessons/[slug]/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/listening src/app/(app)/listening/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/listening/[slug] src/app/(app)/listening/[slug]/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/login src/app/(auth)/login/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/meetings src/app/(app)/meetings/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/missions src/app/(app)/missions/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/mistakes src/app/(app)/mistakes/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/numbers src/app/(app)/numbers/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/offline src/app/offline/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/onboarding src/app/(onboarding)/onboarding/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/phrases src/app/(app)/phrases/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/phrases/[fn] src/app/(app)/phrases/[fn]/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/phrases/practice src/app/(app)/phrases/practice/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/placement src/app/(app)/placement/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/profile src/app/(app)/profile/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/progress src/app/(app)/progress/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/progress/week src/app/(app)/progress/week/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/pronunciation src/app/(app)/pronunciation/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/quizzes src/app/(app)/quizzes/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/quizzes/[id] src/app/(app)/quizzes/[id]/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/quizzes/attempts/[attemptId] src/app/(app)/quizzes/attempts/[attemptId]/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/register src/app/(auth)/register/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/reset-password src/app/(auth)/reset-password/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/review src/app/(app)/review/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/review/sentences src/app/(app)/review/sentences/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/scenarios src/app/(app)/scenarios/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/scenarios/[slug] src/app/(app)/scenarios/[slug]/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/scenarios/[slug]/roleplay src/app/(app)/scenarios/[slug]/roleplay/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/scripts src/app/(app)/scripts/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/scripts/[id] src/app/(app)/scripts/[id]/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/scripts/[id]/edit src/app/(app)/scripts/[id]/edit/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/scripts/new src/app/(app)/scripts/new/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/settings src/app/(app)/settings/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/speaking src/app/(app)/speaking/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/speaking/[slug] src/app/(app)/speaking/[slug]/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/taboo src/app/(app)/taboo/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/vocabulary src/app/(app)/vocabulary/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/features/vocabulary/components/vocabulary-list-view.tsx#VocabularyListView",
+        "src/app/(app)/vocabulary/page.tsx#VocabularyPage"
+      ]
+    },
+    {
+      "key": "route:/vocabulary/[slug] src/app/(app)/vocabulary/[slug]/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/features/vocabulary/components/vocabulary-detail-view.tsx#VocabularyDetailView",
+        "src/app/(app)/vocabulary/[slug]/page.tsx#VocabularyDetailPage"
+      ]
+    },
+    {
+      "key": "route:/vocabulary/study src/app/(app)/vocabulary/study/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/writing src/app/(app)/writing/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/writing/[templateId] src/app/(app)/writing/[templateId]/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    }
+  ]
+}

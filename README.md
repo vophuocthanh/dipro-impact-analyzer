@@ -29,6 +29,10 @@ pnpm cli project add /path/to/project         # scan + register in DATABASE_URL
 pnpm cli project reindex /path/to/project     # cache the HEAD snapshot [-r <ref>] [--full]
 ```
 
+## Gate V1 pilot
+
+`pnpm --filter @dipro/benchmarks pilot pilot/corpus.local.json` runs the analyzer on real commits next to an independent `findReferences` oracle and writes one labeling sheet per commit to `benchmarks/pilot/sheets/`. `pnpm --filter @dipro/benchmarks pilot:score` turns the labeled sheets into the §5.3 table (`benchmarks/reports/gate-v1.md`). Method and labeling rules: `docs/plan/gate-v1.md`.
+
 ## Dashboard (Phase 4)
 
 ```bash

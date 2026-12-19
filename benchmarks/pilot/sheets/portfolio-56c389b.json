@@ -1,0 +1,103 @@
+{
+  "project": "portfolio",
+  "commit": "56c389babb",
+  "subject": "docs: update README with production domain, Lighthouse guide, and new env var",
+  "files": 4,
+  "labeler": "claude",
+  "metrics": {
+    "coldMs": 3194,
+    "warmMs": 135,
+    "rssPeakMB": 3114,
+    "indexedFiles": 51,
+    "changedFilesMissing": [],
+    "changedFilesExtra": [],
+    "findings": 17,
+    "findingsWithoutEvidence": 0,
+    "unsupportedConstructs": 0,
+    "unsupportedNotInLimits": []
+  },
+  "items": [
+    {
+      "key": "component:src/app/[locale]/layout.tsx#LocaleLayout",
+      "kind": "component",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/config/metadata.ts#siteConfig",
+        "src/config/metadata.ts#buildPersonJsonLd",
+        "src/app/[locale]/layout.tsx#LocaleLayout"
+      ]
+    },
+    {
+      "key": "route:/[locale] src/app/[locale]/error.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/[locale] src/app/[locale]/layout.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": ["src/config/metadata.ts#siteConfig", "src/app/[locale]/layout.tsx#generateMetadata"]
+    },
+    {
+      "key": "route:/[locale] src/app/[locale]/not-found.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/[locale] src/app/[locale]/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/config/metadata.ts#siteConfig",
+        "src/config/page-metadata.ts#createPageMetadata",
+        "src/app/[locale]/page.tsx#generateMetadata"
+      ]
+    },
+    {
+      "key": "route:/[locale]/about src/app/[locale]/about/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/config/metadata.ts#siteConfig",
+        "src/config/page-metadata.ts#createPageMetadata",
+        "src/app/[locale]/about/page.tsx#generateMetadata"
+      ]
+    },
+    {
+      "key": "route:/[locale]/contact src/app/[locale]/contact/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/config/metadata.ts#siteConfig",
+        "src/config/page-metadata.ts#createPageMetadata",
+        "src/app/[locale]/contact/page.tsx#generateMetadata"
+      ]
+    },
+    {
+      "key": "route:/[locale]/experience src/app/[locale]/experience/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/config/metadata.ts#siteConfig",
+        "src/config/page-metadata.ts#createPageMetadata",
+        "src/app/[locale]/experience/page.tsx#generateMetadata"
+      ]
+    }
+  ]
+}

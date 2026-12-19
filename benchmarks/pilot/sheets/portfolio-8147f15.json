@@ -1,0 +1,162 @@
+{
+  "project": "portfolio",
+  "commit": "8147f15725",
+  "subject": "Refactor ImageCarousel and SpeechBubble components for improved performance and styling; update client-page to use memoized slide change handler",
+  "files": 4,
+  "labeler": "claude",
+  "metrics": {
+    "coldMs": 3113,
+    "warmMs": 227,
+    "rssPeakMB": 3125,
+    "indexedFiles": 43,
+    "changedFilesMissing": [],
+    "changedFilesExtra": [],
+    "findings": 9,
+    "findingsWithoutEvidence": 0,
+    "unsupportedConstructs": 0,
+    "unsupportedNotInLimits": []
+  },
+  "items": [
+    {
+      "key": "component:src/app/[locale]/layout.tsx#LocaleLayout",
+      "kind": "component",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/components/ui/language-toggle.tsx#LanguageToggle",
+        "src/components/layout/Header.tsx#Header",
+        "src/components/layout/MainLayout.tsx#MainLayout",
+        "src/app/[locale]/layout.tsx#LocaleLayout"
+      ]
+    },
+    {
+      "key": "component:src/app/[locale]/page.tsx#HomePage",
+      "kind": "component",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": ["src/app/[locale]/client-page.tsx#Home", "src/app/[locale]/page.tsx#HomePage"]
+    },
+    {
+      "key": "component:src/components/carousel/ImageCarousel.tsx#default",
+      "kind": "component",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/components/carousel/ImageCarousel.tsx#ImageCarousel",
+        "src/components/carousel/ImageCarousel.tsx#default"
+      ]
+    },
+    {
+      "key": "component:src/components/home/SpeechBubble.tsx#default",
+      "kind": "component",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/components/home/SpeechBubble.tsx#SpeechBubble",
+        "src/components/home/SpeechBubble.tsx#default"
+      ]
+    },
+    {
+      "key": "component:src/components/layout/Header.tsx#default",
+      "kind": "component",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/components/ui/language-toggle.tsx#LanguageToggle",
+        "src/components/layout/Header.tsx#Header",
+        "src/components/layout/Header.tsx#default"
+      ]
+    },
+    {
+      "key": "component:src/components/layout/Header.tsx#Header",
+      "kind": "component",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": ["src/components/ui/language-toggle.tsx#LanguageToggle", "src/components/layout/Header.tsx#Header"]
+    },
+    {
+      "key": "component:src/components/layout/MainLayout.tsx#default",
+      "kind": "component",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/components/ui/language-toggle.tsx#LanguageToggle",
+        "src/components/layout/Header.tsx#Header",
+        "src/components/layout/MainLayout.tsx#MainLayout",
+        "src/components/layout/MainLayout.tsx#default"
+      ]
+    },
+    {
+      "key": "component:src/components/layout/MainLayout.tsx#MainLayout",
+      "kind": "component",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/components/ui/language-toggle.tsx#LanguageToggle",
+        "src/components/layout/Header.tsx#Header",
+        "src/components/layout/MainLayout.tsx#MainLayout"
+      ]
+    },
+    {
+      "key": "component:src/components/ui/language-toggle.tsx#default",
+      "kind": "component",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/components/ui/language-toggle.tsx#LanguageToggle",
+        "src/components/ui/language-toggle.tsx#default"
+      ]
+    },
+    {
+      "key": "route:/[locale] src/app/[locale]/layout.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/components/ui/language-toggle.tsx#LanguageToggle",
+        "src/components/layout/Header.tsx#Header",
+        "src/components/layout/MainLayout.tsx#MainLayout",
+        "src/app/[locale]/layout.tsx#LocaleLayout"
+      ]
+    },
+    {
+      "key": "route:/[locale] src/app/[locale]/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": ["src/app/[locale]/client-page.tsx#Home", "src/app/[locale]/page.tsx#HomePage"]
+    },
+    {
+      "key": "route:/[locale]/about src/app/[locale]/about/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/[locale]/contact src/app/[locale]/contact/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/[locale]/experience src/app/[locale]/experience/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    }
+  ]
+}

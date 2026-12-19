@@ -39,7 +39,14 @@ const DependencyKind = z.enum([
   "references",
   "http",
 ]);
-const ExtractionMethod = z.enum(["typechecker", "module-fallback", "dynamic-import", "broken-import", "url-match"]);
+const ExtractionMethod = z.enum([
+  "typechecker",
+  "module-fallback",
+  "dynamic-import",
+  "broken-import",
+  "url-match",
+  "member-name",
+]);
 
 export const SourceEvidenceSchema = z.object({
   filePath: z.string(),

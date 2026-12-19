@@ -1,0 +1,253 @@
+{
+  "project": "english",
+  "commit": "6a12ecfafa",
+  "subject": "feat: enhance vocabulary review features with new recall modes and roleplay functionality",
+  "files": 58,
+  "labeler": "claude",
+  "metrics": {
+    "coldMs": 7618,
+    "warmMs": 1540,
+    "rssPeakMB": 3098,
+    "indexedFiles": 450,
+    "changedFilesMissing": [],
+    "changedFilesExtra": [],
+    "findings": 82,
+    "findingsWithoutEvidence": 0,
+    "unsupportedConstructs": 0,
+    "unsupportedNotInLimits": []
+  },
+  "items": [
+    {
+      "key": "component:src/app/(app)/review/page.tsx#Page",
+      "kind": "component",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/features/review/components/review-queue-panel.tsx#ReviewSession",
+        "src/features/review/components/review-queue-panel.tsx#ReviewQueuePanel",
+        "src/features/review/components/review-page.tsx#ReviewPage",
+        "src/app/(app)/review/page.tsx#Page"
+      ]
+    },
+    {
+      "key": "component:src/app/(app)/scenarios/[slug]/page.tsx#ScenarioPage",
+      "kind": "component",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "i18n:SCENARIO",
+        "src/features/scenarios/components/scenario-detail-page.tsx#ScenarioDetailPage",
+        "src/app/(app)/scenarios/[slug]/page.tsx#ScenarioPage"
+      ]
+    },
+    {
+      "key": "component:src/app/(app)/speaking/[slug]/page.tsx#SpeakingExercisePage",
+      "kind": "component",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "i18n:SPEAKING",
+        "src/features/speaking/components/speaking-detail-page.tsx#SpeakingDetailPage",
+        "src/app/(app)/speaking/[slug]/page.tsx#SpeakingExercisePage"
+      ]
+    },
+    {
+      "key": "component:src/app/(app)/vocabulary/[slug]/page.tsx#VocabularyDetailPage",
+      "kind": "component",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/features/vocabulary/hooks/use-review-vocabulary.ts#useReviewVocabulary",
+        "src/features/vocabulary/components/vocabulary-detail.tsx#VocabularyDetail",
+        "src/features/vocabulary/components/vocabulary-detail-view.tsx#VocabularyDetailView",
+        "src/app/(app)/vocabulary/[slug]/page.tsx#VocabularyDetailPage"
+      ]
+    },
+    {
+      "key": "component:src/app/(app)/vocabulary/study/page.tsx#VocabularyStudyPage",
+      "kind": "component",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/features/vocabulary/components/vocabulary-study-view.tsx#VocabularyStudyView",
+        "src/app/(app)/vocabulary/study/page.tsx#VocabularyStudyPage"
+      ]
+    },
+    {
+      "key": "component:src/features/listening/components/listening-detail-page.tsx#ListeningDetailPage",
+      "kind": "component",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "i18n:LISTENING",
+        "src/features/listening/components/listening-detail-page.tsx#ListeningDetailPage"
+      ]
+    },
+    {
+      "key": "component:src/features/review/components/review-page.tsx#ReviewPage",
+      "kind": "component",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/features/review/components/review-queue-panel.tsx#ReviewSession",
+        "src/features/review/components/review-queue-panel.tsx#ReviewQueuePanel",
+        "src/features/review/components/review-page.tsx#ReviewPage"
+      ]
+    },
+    {
+      "key": "component:src/features/review/components/review-queue-panel.tsx#ReviewQueuePanel",
+      "kind": "component",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/features/review/components/review-queue-panel.tsx#ReviewSession",
+        "src/features/review/components/review-queue-panel.tsx#ReviewQueuePanel"
+      ]
+    },
+    {
+      "key": "component:src/features/scenarios/components/conversation-line.tsx#ConversationLine",
+      "kind": "component",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/features/speaking/components/speaking-recorder.tsx#SpeakingRecorder",
+        "src/features/scenarios/components/conversation-line.tsx#ConversationLine"
+      ]
+    },
+    {
+      "key": "component:src/features/scenarios/components/conversation-view.tsx#ConversationView",
+      "kind": "component",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/features/speaking/components/speaking-recorder.tsx#SpeakingRecorder",
+        "src/features/scenarios/components/conversation-line.tsx#ConversationLine",
+        "src/features/scenarios/components/conversation-view.tsx#ConversationView"
+      ]
+    },
+    {
+      "key": "component:src/features/scenarios/components/scenario-detail-page.tsx#ScenarioDetailPage",
+      "kind": "component",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": ["i18n:SCENARIO", "src/features/scenarios/components/scenario-detail-page.tsx#ScenarioDetailPage"]
+    },
+    {
+      "key": "component:src/features/speaking/components/speaking-detail-page.tsx#SpeakingDetailPage",
+      "kind": "component",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": ["i18n:SPEAKING", "src/features/speaking/components/speaking-detail-page.tsx#SpeakingDetailPage"]
+    },
+    {
+      "key": "component:src/features/vocabulary/components/vocabulary-detail-view.tsx#VocabularyDetailView",
+      "kind": "component",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/features/vocabulary/hooks/use-review-vocabulary.ts#useReviewVocabulary",
+        "src/features/vocabulary/components/vocabulary-detail.tsx#VocabularyDetail",
+        "src/features/vocabulary/components/vocabulary-detail-view.tsx#VocabularyDetailView"
+      ]
+    },
+    {
+      "key": "component:src/features/vocabulary/components/vocabulary-detail.tsx#VocabularyDetail",
+      "kind": "component",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/features/vocabulary/hooks/use-review-vocabulary.ts#useReviewVocabulary",
+        "src/features/vocabulary/components/vocabulary-detail.tsx#VocabularyDetail"
+      ]
+    },
+    {
+      "key": "route:/listening/[slug] src/app/(app)/listening/[slug]/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/review src/app/(app)/review/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/features/review/components/review-queue-panel.tsx#ReviewSession",
+        "src/features/review/components/review-queue-panel.tsx#ReviewQueuePanel",
+        "src/features/review/components/review-page.tsx#ReviewPage",
+        "src/app/(app)/review/page.tsx#Page"
+      ]
+    },
+    {
+      "key": "route:/scenarios/[slug] src/app/(app)/scenarios/[slug]/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "i18n:SCENARIO",
+        "src/features/scenarios/components/scenario-detail-page.tsx#ScenarioDetailPage",
+        "src/app/(app)/scenarios/[slug]/page.tsx#ScenarioPage"
+      ]
+    },
+    {
+      "key": "route:/scenarios/[slug]/roleplay src/app/(app)/scenarios/[slug]/roleplay/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/speaking/[slug] src/app/(app)/speaking/[slug]/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "i18n:SPEAKING",
+        "src/features/speaking/components/speaking-detail-page.tsx#SpeakingDetailPage",
+        "src/app/(app)/speaking/[slug]/page.tsx#SpeakingExercisePage"
+      ]
+    },
+    {
+      "key": "route:/vocabulary/[slug] src/app/(app)/vocabulary/[slug]/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/features/vocabulary/hooks/use-review-vocabulary.ts#useReviewVocabulary",
+        "src/features/vocabulary/components/vocabulary-detail.tsx#VocabularyDetail",
+        "src/features/vocabulary/components/vocabulary-detail-view.tsx#VocabularyDetailView",
+        "src/app/(app)/vocabulary/[slug]/page.tsx#VocabularyDetailPage"
+      ]
+    },
+    {
+      "key": "route:/vocabulary/study src/app/(app)/vocabulary/study/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/features/vocabulary/components/vocabulary-study-view.tsx#VocabularyStudyView",
+        "src/app/(app)/vocabulary/study/page.tsx#VocabularyStudyPage"
+      ]
+    }
+  ]
+}

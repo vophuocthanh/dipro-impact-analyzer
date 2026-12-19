@@ -1,0 +1,123 @@
+{
+  "project": "english",
+  "commit": "89372bcdfa",
+  "subject": "feat: implement speaking recorder with speech recognition and scoring",
+  "files": 31,
+  "labeler": "claude",
+  "metrics": {
+    "coldMs": 6549,
+    "warmMs": 935,
+    "rssPeakMB": 3126,
+    "indexedFiles": 418,
+    "changedFilesMissing": [],
+    "changedFilesExtra": [],
+    "findings": 52,
+    "findingsWithoutEvidence": 0,
+    "unsupportedConstructs": 0,
+    "unsupportedNotInLimits": []
+  },
+  "items": [
+    {
+      "key": "component:src/app/(app)/scenarios/[slug]/page.tsx#ScenarioPage",
+      "kind": "component",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/features/listening/hooks/use-segment-player.ts#useSegmentPlayer",
+        "src/features/scenarios/components/scenario-detail-page.tsx#ScenarioPractice",
+        "src/features/scenarios/components/scenario-detail-page.tsx#ScenarioDetailPage",
+        "src/app/(app)/scenarios/[slug]/page.tsx#ScenarioPage"
+      ]
+    },
+    {
+      "key": "component:src/app/(app)/speaking/[slug]/page.tsx#SpeakingExercisePage",
+      "kind": "component",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/features/speaking/components/speaking-detail-page.tsx#SpeakingExercise",
+        "src/features/speaking/components/speaking-detail-page.tsx#SpeakingDetailPage",
+        "src/app/(app)/speaking/[slug]/page.tsx#SpeakingExercisePage"
+      ]
+    },
+    {
+      "key": "component:src/features/scenarios/components/conversation-view.tsx#ConversationView",
+      "kind": "component",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/features/scenarios/components/conversation-line.tsx#ConversationLine",
+        "src/features/scenarios/components/conversation-view.tsx#ConversationView"
+      ]
+    },
+    {
+      "key": "component:src/features/scenarios/components/scenario-detail-page.tsx#ScenarioDetailPage",
+      "kind": "component",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/features/listening/hooks/use-segment-player.ts#useSegmentPlayer",
+        "src/features/scenarios/components/scenario-detail-page.tsx#ScenarioPractice",
+        "src/features/scenarios/components/scenario-detail-page.tsx#ScenarioDetailPage"
+      ]
+    },
+    {
+      "key": "component:src/features/scenarios/components/scenario-detail-page.tsx#ScenarioPractice",
+      "kind": "component",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/features/listening/hooks/use-segment-player.ts#useSegmentPlayer",
+        "src/features/scenarios/components/scenario-detail-page.tsx#ScenarioPractice"
+      ]
+    },
+    {
+      "key": "component:src/features/speaking/components/speaking-detail-page.tsx#SpeakingDetailPage",
+      "kind": "component",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/features/speaking/components/speaking-detail-page.tsx#SpeakingExercise",
+        "src/features/speaking/components/speaking-detail-page.tsx#SpeakingDetailPage"
+      ]
+    },
+    {
+      "key": "route:/listening/[slug] src/app/(app)/listening/[slug]/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/scenarios/[slug] src/app/(app)/scenarios/[slug]/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/features/listening/hooks/use-segment-player.ts#useSegmentPlayer",
+        "src/features/scenarios/components/scenario-detail-page.tsx#ScenarioPractice",
+        "src/features/scenarios/components/scenario-detail-page.tsx#ScenarioDetailPage",
+        "src/app/(app)/scenarios/[slug]/page.tsx#ScenarioPage"
+      ]
+    },
+    {
+      "key": "route:/speaking/[slug] src/app/(app)/speaking/[slug]/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/features/speaking/components/speaking-detail-page.tsx#SpeakingExercise",
+        "src/features/speaking/components/speaking-detail-page.tsx#SpeakingDetailPage",
+        "src/app/(app)/speaking/[slug]/page.tsx#SpeakingExercisePage"
+      ]
+    }
+  ]
+}

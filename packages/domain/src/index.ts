@@ -79,7 +79,14 @@ export type DependencyKind =
   "imports" | "calls" | "renders" | "uses_hook" | "type_ref" | "implements" | "references" | "http";
 
 /** url-match: HTTP call whose literal URL matches a route handler in the same repo (convention, not types). */
-export type ExtractionMethod = "typechecker" | "module-fallback" | "dynamic-import" | "broken-import" | "url-match";
+export type ExtractionMethod =
+  | "typechecker"
+  | "module-fallback"
+  | "dynamic-import"
+  | "broken-import"
+  | "url-match"
+  /** `P.x` on a typed object, linked to the literal's member `x` by name. */
+  | "member-name";
 
 export interface SourceEvidence {
   filePath: string;

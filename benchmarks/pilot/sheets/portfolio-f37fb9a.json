@@ -1,0 +1,234 @@
+{
+  "project": "portfolio",
+  "commit": "f37fb9a84d",
+  "subject": "refactor: apply comprehensive code review feedback",
+  "files": 69,
+  "labeler": "claude",
+  "metrics": {
+    "coldMs": 4565,
+    "warmMs": 1597,
+    "rssPeakMB": 3110,
+    "indexedFiles": 51,
+    "changedFilesMissing": [],
+    "changedFilesExtra": [],
+    "findings": 32,
+    "findingsWithoutEvidence": 0,
+    "unsupportedConstructs": 0,
+    "unsupportedNotInLimits": []
+  },
+  "items": [
+    {
+      "key": "component:src/app/[locale]/experience/client-page.tsx#Experience",
+      "kind": "component",
+      "tool": true,
+      "oracle": false,
+      "truth": true,
+      "note": "next/dynamic(() => import(...)): a real dependency; findReferences does not follow import()"
+    },
+    {
+      "key": "component:src/app/[locale]/experience/client-page.tsx#ExperienceHero",
+      "kind": "component",
+      "tool": true,
+      "oracle": false,
+      "truth": true,
+      "note": "next/dynamic(() => import(...)): a real dependency; findReferences does not follow import()"
+    },
+    {
+      "key": "component:src/app/[locale]/experience/client-page.tsx#WorkExperience",
+      "kind": "component",
+      "tool": true,
+      "oracle": false,
+      "truth": true,
+      "note": "next/dynamic(() => import(...)): a real dependency; findReferences does not follow import()"
+    },
+    {
+      "key": "component:src/components/carousel/ImageCarousel.tsx#default",
+      "kind": "component",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/components/carousel/ImageCarousel.tsx#ImageCarousel",
+        "src/components/carousel/ImageCarousel.tsx#default"
+      ]
+    },
+    {
+      "key": "component:src/components/effects/CursorTrail.tsx#default",
+      "kind": "component",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/components/effects/CursorTrail.tsx#CursorTrail",
+        "src/components/effects/CursorTrail.tsx#default"
+      ]
+    },
+    {
+      "key": "component:src/components/effects/TypewriterText.tsx#default",
+      "kind": "component",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/components/effects/TypewriterText.tsx#TypewriterText",
+        "src/components/effects/TypewriterText.tsx#default"
+      ]
+    },
+    {
+      "key": "component:src/components/experience/ExperienceHero.tsx#default",
+      "kind": "component",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/components/experience/ExperienceHero.tsx#ExperienceHero",
+        "src/components/experience/ExperienceHero.tsx#default"
+      ]
+    },
+    {
+      "key": "component:src/components/experience/ExperienceTimelineItem.tsx#default",
+      "kind": "component",
+      "tool": true,
+      "oracle": false,
+      "truth": false,
+      "note": "only removed the optional prop `index` that no caller passes: type-level, nothing renders differently"
+    },
+    {
+      "key": "component:src/components/experience/WorkExperience.tsx#default",
+      "kind": "component",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/components/experience/WorkExperience.tsx#WorkExperience",
+        "src/components/experience/WorkExperience.tsx#default"
+      ]
+    },
+    {
+      "key": "component:src/components/home/Sidebar.tsx#default",
+      "kind": "component",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": ["src/components/home/Sidebar.tsx#Sidebar", "src/components/home/Sidebar.tsx#default"]
+    },
+    {
+      "key": "component:src/components/home/SpeechBubble.tsx#default",
+      "kind": "component",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/components/home/SpeechBubble.tsx#SpeechBubble",
+        "src/components/home/SpeechBubble.tsx#default"
+      ]
+    },
+    {
+      "key": "component:src/components/layout/Header.tsx#default",
+      "kind": "component",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": ["src/components/layout/Header.tsx#Header", "src/components/layout/Header.tsx#default"]
+    },
+    {
+      "key": "component:src/components/layout/MainLayout.tsx#CursorTrail",
+      "kind": "component",
+      "tool": true,
+      "oracle": false,
+      "truth": true,
+      "note": "next/dynamic(() => import(...)): a real dependency; findReferences does not follow import()"
+    },
+    {
+      "key": "component:src/components/layout/MainLayout.tsx#default",
+      "kind": "component",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": ["src/components/layout/MainLayout.tsx#MainLayout", "src/components/layout/MainLayout.tsx#default"]
+    },
+    {
+      "key": "component:src/components/providers/ThemeProvider.tsx#default",
+      "kind": "component",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/components/providers/ThemeProvider.tsx#ThemeProvider",
+        "src/components/providers/ThemeProvider.tsx#default"
+      ]
+    },
+    {
+      "key": "component:src/components/ui/language-toggle.tsx#default",
+      "kind": "component",
+      "tool": true,
+      "oracle": false,
+      "truth": true,
+      "note": "routing.defaultLocale now comes from i18n; useRouter/usePathname are built from createNavigation(routing). Oracle does not follow destructured module-level exports"
+    },
+    {
+      "key": "component:src/components/ui/theme-toggle.tsx#default",
+      "kind": "component",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": ["src/components/ui/theme-toggle.tsx#ThemeToggle", "src/components/ui/theme-toggle.tsx#default"]
+    },
+    {
+      "key": "route:/[locale] src/app/[locale]/error.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/[locale] src/app/[locale]/layout.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/[locale] src/app/[locale]/not-found.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/[locale] src/app/[locale]/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/[locale]/about src/app/[locale]/about/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/[locale]/contact src/app/[locale]/contact/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/[locale]/experience src/app/[locale]/experience/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/api/og src/app/api/og/route.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    }
+  ]
+}

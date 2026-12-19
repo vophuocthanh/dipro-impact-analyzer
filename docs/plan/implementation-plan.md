@@ -301,6 +301,14 @@ snapshot ở cache đĩa thay vì bảng blob; `changed_symbols`/`finding_feedba
 - Đo §5.3 + thời gian + feedback.
 - **Chỉ sang V2 khi đạt ngưỡng.** Nếu không đạt, quay lại Phase 1 với các case thất bại được thêm vào benchmark.
 
+**Kết quả Gate V1 (2026-12-19): ĐẠT** ([phương pháp](gate-v1.md), [số liệu](../../benchmarks/reports/gate-v1.md)). 36 commit thật của 3 repo, 825 component/route được so sánh:
+
+- Recall **100%**, precision **99,9%**. Trước khi sửa là 99,6% / 83,4%.
+- Evidence 803/803, 0 crash, changed file 100%. Lần đầu tối đa 13,5 s, lần có cache 1,8 s (repo ~800 file).
+- 6 nguyên nhân báo thừa và 1 nguyên nhân bỏ sót tìm được đều đã sửa ([ADR-011](../adr/ADR-011-member-precision.md)), mỗi cái có case benchmark (27–32).
+- **Còn chờ:** nhãn hiện do Claude gán, có oracle `findReferences` độc lập hỗ trợ. Cần dev xác nhận các mục trong `benchmarks/pilot/sheets/` thì Gate mới chính thức (plan yêu cầu người viết PR gán nhãn).
+- Chưa đo: repo ~5.000 file (§5.3 ≤ 2 phút, ≤ 2 GB). RSS 3,2 GB trong pilot là của một process chạy cả tool hai lần lẫn oracle, không phải của một lần phân tích (~1,6 GB).
+
 ### Phase 5 — V2: State, Test, Risk (3 tuần)
 
 | Task | Mô tả                                                                                                                                                                     | AC                                                                         |

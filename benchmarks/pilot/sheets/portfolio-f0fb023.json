@@ -1,0 +1,144 @@
+{
+  "project": "portfolio",
+  "commit": "f0fb023bb8",
+  "subject": "feat: add TechIcon component and integrate into experience sections; update contact page with new info items and styling; enhance global styles with border animation; update translations and metadata",
+  "files": 12,
+  "labeler": "claude",
+  "metrics": {
+    "coldMs": 3642,
+    "warmMs": 281,
+    "rssPeakMB": 3129,
+    "indexedFiles": 55,
+    "changedFilesMissing": [],
+    "changedFilesExtra": [],
+    "findings": 11,
+    "findingsWithoutEvidence": 0,
+    "unsupportedConstructs": 0,
+    "unsupportedNotInLimits": []
+  },
+  "items": [
+    {
+      "key": "component:src/app/[locale]/about/page.tsx#AboutPage",
+      "kind": "component",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": ["src/app/[locale]/about/client-page.tsx#About", "src/app/[locale]/about/page.tsx#AboutPage"]
+    },
+    {
+      "key": "component:src/app/[locale]/contact/page.tsx#ContactPage",
+      "kind": "component",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/app/[locale]/contact/client-page.tsx#Contact",
+        "src/app/[locale]/contact/page.tsx#ContactPage"
+      ]
+    },
+    {
+      "key": "component:src/app/[locale]/experience/client-page.tsx#Experience",
+      "kind": "component",
+      "tool": true,
+      "oracle": false,
+      "truth": true,
+      "note": "next/dynamic(() => import(...)): a real dependency; findReferences does not follow import()"
+    },
+    {
+      "key": "component:src/app/[locale]/experience/client-page.tsx#ExperienceHero",
+      "kind": "component",
+      "tool": true,
+      "oracle": false,
+      "truth": true,
+      "note": "next/dynamic(() => import(...)): a real dependency; findReferences does not follow import()"
+    },
+    {
+      "key": "component:src/app/[locale]/experience/client-page.tsx#WorkExperience",
+      "kind": "component",
+      "tool": true,
+      "oracle": false,
+      "truth": true,
+      "note": "next/dynamic(() => import(...)): a real dependency; findReferences does not follow import()"
+    },
+    {
+      "key": "component:src/app/[locale]/experience/page.tsx#ExperiencePage",
+      "kind": "component",
+      "tool": true,
+      "oracle": false,
+      "truth": true,
+      "note": "next/dynamic(() => import(...)): a real dependency; findReferences does not follow import()"
+    },
+    {
+      "key": "component:src/components/experience/ExperienceHero.tsx#default",
+      "kind": "component",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/components/experience/ExperienceHero.tsx#ExperienceHero",
+        "src/components/experience/ExperienceHero.tsx#default"
+      ]
+    },
+    {
+      "key": "component:src/components/experience/ExperienceTimelineItem.tsx#default",
+      "kind": "component",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/components/experience/ExperienceTimelineItem.tsx#ExperienceTimelineItem",
+        "src/components/experience/ExperienceTimelineItem.tsx#default"
+      ]
+    },
+    {
+      "key": "component:src/components/experience/WorkExperience.tsx#default",
+      "kind": "component",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/components/experience/ExperienceTimelineItem.tsx#ExperienceTimelineItem",
+        "src/components/experience/WorkExperience.tsx#WorkExperience",
+        "src/components/experience/WorkExperience.tsx#default"
+      ]
+    },
+    {
+      "key": "component:src/components/experience/WorkExperience.tsx#WorkExperience",
+      "kind": "component",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/components/experience/ExperienceTimelineItem.tsx#ExperienceTimelineItem",
+        "src/components/experience/WorkExperience.tsx#WorkExperience"
+      ]
+    },
+    {
+      "key": "route:/[locale]/about src/app/[locale]/about/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": ["src/app/[locale]/about/client-page.tsx#About", "src/app/[locale]/about/page.tsx#AboutPage"]
+    },
+    {
+      "key": "route:/[locale]/contact src/app/[locale]/contact/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/app/[locale]/contact/client-page.tsx#Contact",
+        "src/app/[locale]/contact/page.tsx#ContactPage"
+      ]
+    },
+    {
+      "key": "route:/[locale]/experience src/app/[locale]/experience/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": false,
+      "truth": true,
+      "note": "next/dynamic(() => import(...)): a real dependency; findReferences does not follow import()"
+    }
+  ]
+}

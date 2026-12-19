@@ -1,0 +1,91 @@
+{
+  "project": "portfolio",
+  "commit": "b89be61701",
+  "subject": "feat: introduce dynamic Open Graph image generation and update metadata with new domain and OG image URL",
+  "files": 2,
+  "labeler": "claude",
+  "metrics": {
+    "coldMs": 3281,
+    "warmMs": 143,
+    "rssPeakMB": 3126,
+    "indexedFiles": 45,
+    "changedFilesMissing": [],
+    "changedFilesExtra": [],
+    "findings": 12,
+    "findingsWithoutEvidence": 0,
+    "unsupportedConstructs": 0,
+    "unsupportedNotInLimits": []
+  },
+  "items": [
+    {
+      "key": "route:/[locale] src/app/[locale]/layout.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": ["src/config/metadata.ts#siteConfig", "src/app/[locale]/layout.tsx#generateMetadata"]
+    },
+    {
+      "key": "route:/[locale] src/app/[locale]/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/config/metadata.ts#siteConfig",
+        "src/config/page-metadata.ts#createPageMetadata",
+        "src/app/[locale]/page.tsx#generateMetadata"
+      ]
+    },
+    {
+      "key": "route:/[locale]/about src/app/[locale]/about/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/config/metadata.ts#siteConfig",
+        "src/config/page-metadata.ts#createPageMetadata",
+        "src/app/[locale]/about/page.tsx#generateMetadata"
+      ]
+    },
+    {
+      "key": "route:/[locale]/contact src/app/[locale]/contact/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/config/metadata.ts#siteConfig",
+        "src/config/page-metadata.ts#createPageMetadata",
+        "src/app/[locale]/contact/page.tsx#generateMetadata"
+      ]
+    },
+    {
+      "key": "route:/[locale]/experience src/app/[locale]/experience/page.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true,
+      "oraclePath": [
+        "src/config/metadata.ts#siteConfig",
+        "src/config/page-metadata.ts#createPageMetadata",
+        "src/app/[locale]/experience/page.tsx#generateMetadata"
+      ]
+    },
+    {
+      "key": "route:/[locale]/experience/CV_VoPhuocThanh_Fullstack_Developer.pdf src/app/[locale]/experience/CV_VoPhuocThanh_Fullstack_Developer.pdf/route.ts",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    },
+    {
+      "key": "route:/api/og src/app/api/og/route.tsx",
+      "kind": "route",
+      "tool": true,
+      "oracle": true,
+      "truth": true
+    }
+  ]
+}
