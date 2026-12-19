@@ -29,6 +29,16 @@ pnpm cli project add /path/to/project         # scan + register in DATABASE_URL
 pnpm cli project reindex /path/to/project     # cache the HEAD snapshot [-r <ref>] [--full]
 ```
 
+## Dashboard (Phase 4)
+
+```bash
+pnpm --filter @dipro/api dev    # API on 127.0.0.1:4000 (creates ~/.dipro/api-token)
+pnpm --filter @dipro/web dev    # dashboard on http://127.0.0.1:3000
+```
+
+The dashboard calls the API through its own server-side proxy, which adds the token: the browser never holds it. Pages: projects, new analysis (two branches or uncommitted changes) with live progress, and per analysis: overview, impact explorer (dependency chain with `file:line` evidence and the source lines, feedback), dependency graph, diff.
+Set `DIPRO_API_URL` if the API is not on `127.0.0.1:4000`. E2E: `DIPRO_TEST_DATABASE_URL=postgres://... pnpm --filter @dipro/web e2e` (uses the installed Chrome locally).
+
 ## API (Phase 3)
 
 ```bash
@@ -60,6 +70,7 @@ Optional `.dipro/config.json` in the analyzed project (validated; an invalid fil
 | `packages/application`     | Use cases + ports (StoragePort, AnalyzerPort, RepositoryPort, JobRunnerPort), job runner   |
 | `packages/contracts`       | Zod request schemas + response types of `/api/v1`, shared by API and dashboard             |
 | `packages/db`              | Drizzle + Postgres: `projects`, `analysis_runs`, `impact_findings`; migrations             |
+| `apps/web`                 | Next.js dashboard (Tailwind, TanStack Query, React Flow, react-diff-view); API via proxy   |
 | `apps/api`                 | NestJS + Fastify + SWC; engine in a worker thread; SSE progress                            |
 | `apps/cli`                 | `dipro-impact analyze / diff`                                                              |
 | `benchmarks`               | Hand-labelled fixture cases (`pnpm bench`, fails below plan §5.3) and the real-repo oracle |
@@ -88,4 +99,4 @@ Confidence: `1.0` = TypeChecker-resolved; `0.8` = literal dynamic `import()`/`re
 
 ## Not yet built (per roadmap)
 
-Web dashboard, state mapping (M04.6), risk engine, AI layer.
+State mapping (M04.6), risk engine, AI layer.

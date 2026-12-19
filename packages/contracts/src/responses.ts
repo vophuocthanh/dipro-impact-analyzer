@@ -3,13 +3,15 @@
  * The compile-time checks at the bottom fail the build if one drifts from its domain type.
  */
 import { z } from "zod";
-import type { AnalysisStatusResponse, CreateAnalysisResponse } from "./requests.ts";
+import type { AnalysisStatusResponse, CreateAnalysisResponse, FileDiffResponse, SourceResponse } from "./requests.ts";
 import type {
   AnalysisRecord,
   AnalysisStatus as DomainAnalysisStatus,
   CodeSymbol,
   DependencyEdge,
+  FeedbackVerdict,
   ImpactFinding,
+  ImpactFindingView,
   SourceEvidence,
 } from "@dipro/domain";
 
@@ -148,14 +150,32 @@ export const ImpactFindingSchema = z
   })
   .meta({ id: "ImpactFinding" });
 
+export const FeedbackVerdictSchema = z.enum(["correct", "not_relevant", "false_positive"]);
+export const ImpactFindingViewSchema = ImpactFindingSchema.extend({
+  fingerprint: z.string().meta({ description: "Stable across runs: changed symbol + affected symbol" }),
+  feedback: FeedbackVerdictSchema.nullable(),
+}).meta({ id: "ImpactFindingView" });
+
 export const ImpactsResponseSchema = z
   .object({
     total: z.number(),
-    items: z.array(ImpactFindingSchema),
+    items: z.array(ImpactFindingViewSchema),
     affectedRoutes: z.array(z.record(z.string(), z.unknown())),
     apiCalls: z.array(z.record(z.string(), z.unknown())),
   })
   .meta({ id: "ImpactsResponse" });
+
+export const SourceResponseSchema = z
+  .object({
+    path: z.string(),
+    commit: z.string(),
+    from: z.number(),
+    to: z.number(),
+    totalLines: z.number(),
+    lines: z.array(z.string()),
+  })
+  .meta({ id: "SourceResponse" });
+export const FileDiffResponseSchema = z.object({ path: z.string(), diff: z.string() }).meta({ id: "FileDiffResponse" });
 
 export const ErrorResponseSchema = z
   .object({
@@ -185,5 +205,9 @@ same<Same<z.infer<typeof SourceEvidenceSchema>, SourceEvidence>>();
 same<Same<z.infer<typeof CodeSymbolSchema>, CodeSymbol>>();
 same<Same<z.infer<typeof DependencyEdgeSchema>, DependencyEdge>>();
 same<Same<z.infer<typeof ImpactFindingSchema>, ImpactFinding>>();
+same<Same<z.infer<typeof ImpactFindingViewSchema>, ImpactFindingView>>();
+same<Same<z.infer<typeof FeedbackVerdictSchema>, FeedbackVerdict>>();
+same<Same<z.infer<typeof SourceResponseSchema>, SourceResponse>>();
+same<Same<z.infer<typeof FileDiffResponseSchema>, FileDiffResponse>>();
 same<Same<z.infer<typeof CreateAnalysisResponseSchema>, CreateAnalysisResponse>>();
 same<Same<z.infer<typeof AnalysisStatusResponseSchema>, AnalysisStatusResponse>>();

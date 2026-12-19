@@ -1,12 +1,13 @@
 import type {
   AnalysisRecord,
-  ProjectRecord,
   AnalysisResult,
   ChangedFile,
   CodeSymbol,
   DependencyEdge,
   DiproConfig,
+  FeedbackVerdict,
   ProjectProfile,
+  ProjectRecord,
 } from "@dipro/domain";
 
 /** Persistence boundary. Implementations: Postgres (local Docker for client projects, Neon for internal/dev). */
@@ -23,6 +24,10 @@ export interface StoragePort {
   ): Promise<ProjectRecord | null>;
   deleteProject(id: string): Promise<boolean>;
 
+  /** Latest verdict per fingerprint of a project; fingerprints without one are absent. */
+  getFeedback(projectId: string, fingerprints: string[]): Promise<Record<string, FeedbackVerdict>>;
+  /** `null` clears it. */
+  setFeedback(projectId: string, fingerprint: string, verdict: FeedbackVerdict | null): Promise<void>;
   /** `id` is chosen by the caller (a UUID), so the job can be queued before the row exists. */
   createRun(run: { id: string; projectId: string; baseRef: string; headRef: string }): Promise<AnalysisRecord>;
   updateRun(
@@ -74,6 +79,10 @@ export interface RepositoryPort {
   branches(path: string): Promise<{ name: string; commit: string; date: string }[]>;
   commits(path: string, ref: string, limit: number): Promise<{ commit: string; date: string; subject: string }[]>;
   diff(path: string, base: string, head?: string): Promise<ChangedFile[]>;
+  /** File text at a commit (`null` = working tree), path relative to the project; null if absent. */
+  readFile(projectPath: string, commit: string | null, file: string): Promise<string | null>;
+  /** Unified diff of one file between commits (`head` null = working tree, untracked files included). */
+  fileDiff(projectPath: string, base: string, head: string | null, file: string): Promise<string>;
 }
 
 /** Background execution of analyses. */

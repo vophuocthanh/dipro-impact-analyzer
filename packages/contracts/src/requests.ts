@@ -12,7 +12,7 @@ import type {
   ChangedSymbol,
   CodeSymbol,
   DependencyEdge,
-  ImpactFinding,
+  ImpactFindingView,
   ProjectRecord,
   RelatedTest,
 } from "@dipro/domain";
@@ -57,6 +57,44 @@ export const ImpactsQuery = z.object({
   limit: int(1, 500, 100),
   kind: z.string().max(30).optional(),
 });
+const FilePath = z
+  .string()
+  .min(1)
+  .max(1000)
+  .meta({ description: "File path relative to the project, as it appears in the analysis result" });
+export const SourceQuery = z
+  .object({ path: FilePath, from: int(1, 10_000_000, 1), to: int(1, 10_000_000, 400) })
+  .refine((q) => q.to >= q.from, { message: "`to` must be ≥ `from`", path: ["to"] });
+export const FileDiffQuery = z.object({ path: FilePath });
+export const FeedbackBody = z
+  .object({
+    verdict: z
+      .enum(["correct", "not_relevant", "false_positive"])
+      .nullable()
+      .meta({ description: "`null` clears the feedback" }),
+  })
+  .strict();
+export type FeedbackBody = z.infer<typeof FeedbackBody>;
+
+export interface SourceResponse {
+  path: string;
+  /** Commit the lines come from, or `WORKING_TREE`. */
+  commit: string;
+  from: number;
+  to: number;
+  totalLines: number;
+  lines: string[];
+}
+export interface FileDiffResponse {
+  path: string;
+  /** Unified diff (git format); empty when the file has no textual change. */
+  diff: string;
+}
+export interface FeedbackResponse {
+  fingerprint: string;
+  feedback: FeedbackBody["verdict"];
+}
+
 export const GraphQuery = z.object({
   ref: Ref.default("HEAD"),
   center: z.string().min(1).max(2000).optional(),
@@ -107,7 +145,7 @@ export interface ChangesResponse {
 }
 export interface ImpactsResponse {
   total: number;
-  items: ImpactFinding[];
+  items: ImpactFindingView[];
   affectedRoutes: AffectedRoute[];
   apiCalls: ApiCall[];
 }

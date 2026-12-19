@@ -79,6 +79,9 @@ function setup(analyze: AnalyzerPort["analyze"] = async () => RESULT, maxQueue?:
       branches: async () => [],
       commits: async () => [],
       diff: async () => [],
+      readFile: async (_p, _c, file) =>
+        file === "a.ts" ? Array.from({ length: 1000 }, (_, i) => `line ${i + 1}`).join("\n") : null,
+      fileDiff: async (_p, base, head, file) => `diff ${base}..${head ?? "WT"} ${file}`,
     },
   });
   return { svc, mem, jobs, events };
@@ -207,6 +210,68 @@ describe("several users at once", () => {
     expect(jobs.queued()).toBe(2);
     g.open();
     await jobs.idle();
+  });
+});
+
+describe("findings in the dashboard (P4.5, P4.8)", () => {
+  const FINDING = {
+    sourceSymbolId: "a.ts#x",
+    affectedSymbolId: "b.tsx#Page",
+    affectedKind: "component",
+    affectedFile: "b.tsx",
+    impactType: "direct",
+    depth: 1,
+    confidence: 1,
+    dependencyPath: ["a.ts#x", "b.tsx#Page"],
+    evidence: [{ filePath: "b.tsx", line: 3, extractionMethod: "typechecker" }],
+    reason: "",
+  };
+  const withFinding = (path: string[]) =>
+    ({
+      ...RESULT,
+      changedFiles: [
+        { path: "a.ts", status: "modified" },
+        { path: ".env.local", status: "modified" },
+      ],
+      impactFindings: [{ ...FINDING, dependencyPath: path }],
+    }) as unknown as AnalysisResult;
+
+  it("keeps feedback across runs, even when the path in between changes", async () => {
+    let next = withFinding(["a.ts#x", "b.tsx#Page"]);
+    const { svc, jobs } = setup(async () => next);
+    const p = await svc.registerProject("/home/me/repo");
+    const first = await svc.startAnalysis(p.id, { base: "main", head: "f1" });
+    await jobs.idle();
+    const [f] = (await svc.getImpacts(first.id, { offset: 0, limit: 10 })).items;
+    expect(f!.feedback).toBeNull();
+    await svc.setFeedback(p.id, f!.fingerprint, "false_positive");
+
+    next = withFinding(["a.ts#x", "c.ts#helper", "b.tsx#Page"]); // refactor added a hop
+    const second = await svc.startAnalysis(p.id, { base: "main", head: "f2" });
+    await jobs.idle();
+    expect((await svc.getImpacts(second.id, { offset: 0, limit: 10 })).items[0]).toMatchObject({
+      fingerprint: f!.fingerprint,
+      feedback: "false_positive",
+    });
+    await svc.setFeedback(p.id, f!.fingerprint, null);
+    expect((await svc.getImpacts(second.id, { offset: 0, limit: 10 })).items[0]!.feedback).toBeNull();
+  });
+
+  it("serves source and diffs only for files the run names, never secrets", async () => {
+    const { svc, jobs } = setup(async () => withFinding(["a.ts#x", "b.tsx#Page"]));
+    const p = await svc.registerProject("/home/me/repo");
+    const r = await svc.startAnalysis(p.id, { base: "main", head: "f" });
+    await jobs.idle();
+    const src = await svc.getSource(r.id, { path: "a.ts", from: 990, to: 2000 });
+    expect([src.from, src.to, src.lines.length, src.totalLines]).toEqual([990, 1000, 11, 1000]);
+    const big = await svc.getSource(r.id, { path: "a.ts", from: 1, to: 5000 });
+    expect(big.lines.length).toBe(400);
+    expect((await svc.getFileDiff(r.id, "a.ts")).diff).toBe("diff b..h a.ts");
+    await expect(svc.getSource(r.id, { path: "../../etc/passwd", from: 1, to: 2 })).rejects.toMatchObject({
+      code: "not_found",
+    });
+    await expect(svc.getFileDiff(r.id, ".env.local")).rejects.toMatchObject({ code: "forbidden" });
+    await expect(svc.getFileDiff(r.id, "b.tsx")).rejects.toMatchObject({ code: "not_found" }); // named, unchanged
   });
 });
 

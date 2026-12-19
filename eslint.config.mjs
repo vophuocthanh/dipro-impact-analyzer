@@ -20,7 +20,17 @@ const INFRA = [
 ];
 
 export default tseslint.config(
-  { ignores: ["**/node_modules/**", "**/.turbo/**", "**/dist/**", "**/.next/**"] },
+  {
+    ignores: [
+      "**/node_modules/**",
+      "**/.turbo/**",
+      "**/dist/**",
+      "**/.next/**",
+      "**/next-env.d.ts",
+      "**/playwright-report/**",
+      "**/test-results/**",
+    ],
+  },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
@@ -56,6 +66,16 @@ export default tseslint.config(
     ["@dipro/analysis-engine", "@dipro/api", "@dipro/cli", "ts-morph"],
     "db is a storage adapter only.",
   ),
+  forbid(
+    ["apps/web/src/**"],
+    ["@dipro/analysis-engine", "@dipro/application", "@dipro/db", "@dipro/api", "@dipro/cli", "node:*", "@nestjs/*"],
+    "the dashboard talks to the API over HTTP only; it imports types from contracts/domain.",
+  ),
+  {
+    // The server-side proxy is the one place in the dashboard that reads the local API token.
+    files: ["apps/web/src/app/api/**"],
+    rules: { "no-restricted-imports": "off" },
+  },
   forbid(
     ["packages/contracts/**"],
     ["@dipro/analysis-engine", "@dipro/application", "@dipro/db", "@dipro/api", "@dipro/cli", "node:*", ...INFRA],

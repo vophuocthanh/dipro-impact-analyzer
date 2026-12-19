@@ -105,6 +105,19 @@ describe.skipIf(!DB)("API e2e (P3.3–P3.8)", () => {
     expect(impacts.items[0].affectedSymbolId).toBe("src/app/page.tsx#Home");
     expect(impacts.affectedRoutes[0].path).toBe("/");
     expect((await call("GET", `/analyses/${analysis.id}/report`)).body).toContain("# DIPRO Impact Report");
+
+    // P4.5 / P4.7 / P4.8: snippet, diff, feedback kept by fingerprint.
+    const src = (await call("GET", `/analyses/${analysis.id}/source?path=src/app/page.tsx&from=2&to=2`)).json();
+    expect(src.lines).toEqual(["export default function Home() { return <p>{total(1)}</p>; }"]);
+    const diff = (await call("GET", `/analyses/${analysis.id}/diff?path=src/lib/price.ts`)).json();
+    expect(diff.diff).toContain("+export function total(a: number) { return a * 2; }");
+    expect((await call("GET", `/analyses/${analysis.id}/source?path=tsconfig.json`)).statusCode).toBe(404); // not named
+    expect((await call("GET", `/analyses/${analysis.id}/source?path=../../../etc/passwd`)).statusCode).toBe(404);
+    const fp = impacts.items[0].fingerprint;
+    const put = await call("PUT", `/projects/${project.id}/feedback/${fp}`, { verdict: "correct" });
+    expect(put.json()).toEqual({ fingerprint: fp, feedback: "correct" });
+    expect((await call("PUT", `/projects/${project.id}/feedback/${fp}`, { verdict: "maybe" })).statusCode).toBe(400);
+    expect((await call("GET", `/analyses/${analysis.id}/impacts`)).json().items[0].feedback).toBe("correct");
     expect((await call("POST", `/analyses/${analysis.id}/cancel`)).statusCode).toBe(409);
 
     const graph = (

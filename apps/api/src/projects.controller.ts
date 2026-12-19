@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Query } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Put, Query } from "@nestjs/common";
 import type { Services } from "@dipro/application";
 import {
   API_PREFIX,
@@ -7,6 +7,8 @@ import {
   type CreateAnalysisResponse,
   CreateProjectBody,
   DiffBody,
+  FeedbackBody,
+  type FeedbackResponse,
   GraphQuery,
   ListAnalysesQuery,
   NodeQuery,
@@ -99,6 +101,15 @@ export class ProjectsController {
   @Get(":id/analyses")
   analyses(@Param("id") id: string, @Query() q: unknown) {
     return this.svc.listAnalyses(id, parse(ListAnalysesQuery, q).limit);
+  }
+
+  @Put(":id/feedback/:fingerprint")
+  feedback(
+    @Param("id") id: string,
+    @Param("fingerprint") fingerprint: string,
+    @Body() body: unknown,
+  ): Promise<FeedbackResponse> {
+    return this.svc.setFeedback(id, fingerprint.slice(0, 64), parse(FeedbackBody, body).verdict);
   }
 
   @Get(":id/graph")

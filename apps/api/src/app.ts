@@ -56,7 +56,7 @@ export async function createApp(config: ApiConfig): Promise<{ app: NestFastifyAp
   );
   app.enableCors({
     origin: [config.webOrigin], // strict: exactly the dashboard
-    methods: ["GET", "POST", "PATCH", "DELETE"],
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
     allowedHeaders: ["authorization", "content-type"],
   });
   // Docs are plain Fastify routes (outside Nest's guard) and contain no data: open without a token.

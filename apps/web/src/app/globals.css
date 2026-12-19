@@ -1,0 +1,64 @@
+@import "tailwindcss";
+
+/*
+ * "Review pass" palette: cool paper, ink, a highlighter for what changed and a red pencil for what it breaks.
+ * Confidence is drawn with line weight and dashes, never with these colours (confidence ≠ severity).
+ */
+@theme {
+  --color-paper: #f2f4f6;
+  --color-sheet: #ffffff;
+  --color-ink: #16202a;
+  --color-muted: #5a6775;
+  --color-rule: #d3d9df;
+  --color-marker: #f2cf3e;
+  --color-pencil: #c2412d;
+  --color-ok: #2f7550;
+  --font-sans: var(--font-ui), system-ui, sans-serif;
+  --font-mono: var(--font-code), ui-monospace, monospace;
+}
+
+@layer base {
+  html {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-feature-settings: "tnum" 1; /* numbers line up in tables */
+  }
+  body {
+    @apply font-sans text-[15px] leading-6 antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  /* What changed: a highlighter stroke behind the text, the way a reviewer marks a line. */
+  .mark-changed {
+    background: linear-gradient(transparent 52%, var(--color-marker) 52%, var(--color-marker) 92%, transparent 92%);
+    padding-inline: 0.15em;
+  }
+  /* What it reaches: the red-pencil underline. */
+  .mark-affected {
+    text-decoration: underline wavy var(--color-pencil);
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 4px;
+  }
+  .btn {
+    @apply inline-flex h-9 items-center gap-2 rounded-md border border-ink bg-ink px-3.5 text-sm font-medium text-paper hover:bg-ink/85 disabled:cursor-not-allowed disabled:opacity-40;
+  }
+  .btn-quiet {
+    @apply inline-flex h-9 items-center gap-2 rounded-md border border-rule bg-sheet px-3.5 text-sm font-medium text-ink hover:border-ink disabled:opacity-40;
+  }
+  .field {
+    @apply h-9 w-full rounded-md border border-rule bg-sheet px-3 text-sm text-ink placeholder:text-muted/70 focus-visible:border-ink;
+  }
+}
