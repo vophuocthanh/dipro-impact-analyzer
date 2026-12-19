@@ -13,8 +13,39 @@ Git diff → thay đổi ở cấp symbol → đồ thị phụ thuộc (TypeChe
 - **Rủi ro:** điểm ưu tiên review theo luật, có bằng chứng (không phải xác suất có bug).
 - **AI (tùy chọn, tắt mặc định):** tóm tắt thay đổi, kế hoạch test hồi quy, checklist review; mọi nhận định phải trích bằng chứng từ kết quả phân tích.
 
+## Khác gì cách làm thông thường
+
+**Mở PR là biết ngay cần test lại trang nào và review chỗ nào trước; mỗi kết luận đều chỉ ra dòng code chứng minh.**
+
+| Cách thường làm                                       | Hạn chế                                                                | DIPRO Impact Analyzer                                                                                             |
+| ----------------------------------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Đọc diff trên GitHub                                  | Chỉ thấy dòng bị sửa, không thấy nơi đang dùng code đó                 | Liệt kê component, hook, route bị ảnh hưởng, kèm chuỗi phụ thuộc tới từng chỗ                                     |
+| "Find All References" trong IDE                       | Tìm từng symbol một, một cấp, phải tự lần tiếp                         | Tự lần nhiều cấp cho mọi symbol thay đổi trong cả PR, ra luôn danh sách route                                     |
+| `grep` / tìm theo chữ                                 | Sót khi đổi tên qua alias hay barrel `export *`; khớp nhầm chữ trùng   | Dùng TypeChecker: resolve đúng qua alias và barrel. Đổi format hay comment không tính là thay đổi                 |
+| "Affected" của Nx / Turborepo, đồ thị import (madge…) | Tính ở cấp package hoặc file: sửa 1 hàm là cả file/package bị đánh dấu | Tính ở cấp symbol và member (`authService.login`), nên ít báo thừa (pilot Gate V1: precision 99,9%)               |
+| `jest --findRelatedTests`                             | Chỉ dựa vào import của file                                            | Theo chuỗi ảnh hưởng thật; báo rõ symbol nào chưa thấy test                                                       |
+| AI review PR                                          | Có thể bịa, không giải thích được vì sao                               | Chỉ báo những gì TypeChecker chứng minh được. AI là tùy chọn, và nhận định không trích được bằng chứng sẽ bị loại |
+| Tester hỏi dev "cần test lại trang nào?"              | Phụ thuộc trí nhớ của dev                                              | Danh sách route bị ảnh hưởng; kế hoạch test xuất CSV (khi bật AI)                                                 |
+
+Những điểm riêng khác:
+
+- **Nói rõ chỗ không chắc.** Import động, import không resolve được hay file quá lớn nằm ở _Giới hạn phân tích_, không đoán. Mỗi kết quả có độ tin cậy riêng, tách bạch với mức nghiêm trọng.
+- **Hiểu state dùng chung.** Redux, Context, TanStack Query, Zustand: sửa chỗ ghi cache thì chỉ ra component đang đọc cache đó, kiểu liên kết mà IDE không theo được.
+- **Gợi ý review trước chỗ nào.** Risk theo luật, có bằng chứng, chỉnh được trọng số. Đây là thứ tự ưu tiên review, không phải dự đoán có bug.
+- **Nhìn theo thời gian.** So sánh 2 lần phân tích; tìm code "hay bị ảnh hưởng" hoặc "hay bị sửa" qua nhiều PR, làm dữ liệu cho việc refactor.
+- **An toàn cho code khách hàng.** Chạy trên máy hoặc DB local, chỉ đọc repo, mặc định không lưu và không gửi source đi đâu.
+- **Độ chính xác được đo bằng số.** Benchmark có nhãn chạy trong CI; pilot trên 36 commit thật đạt recall 100%.
+
+Hạn chế hiện tại:
+
+- Chỉ hỗ trợ TypeScript/JavaScript, mạnh nhất với React/Next.js.
+- Không thấy liên kết chỉ có lúc chạy: chuỗi i18n `t("key")`, gọi API sang service khác, cấu hình động.
+- Pilot mới trên 3 repo, nhãn chưa được dev xác nhận.
+- Chưa có GitHub App: mỗi repo tự thêm workflow CI.
+
 ## Mục lục
 
+- [Khác gì cách làm thông thường](#khác-gì-cách-làm-thông-thường)
 - [Cài CLI](#cài-cli)
 - [Chạy từ source](#chạy-từ-source)
 - [CI](#ci)
