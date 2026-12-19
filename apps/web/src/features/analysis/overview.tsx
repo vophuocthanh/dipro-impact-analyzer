@@ -1,7 +1,16 @@
 "use client";
 import type { AnalysisResult } from "@dipro/domain";
 import Link from "next/link";
-import { CATEGORY_LABEL, CHANGE_LABEL, KIND_LABEL, LIMIT_LABEL, splitSymbol } from "@/lib/format";
+import {
+  CATEGORY_LABEL,
+  CHANGE_LABEL,
+  KIND_LABEL,
+  LIMIT_LABEL,
+  RISK_LEVEL_LABEL,
+  splitSymbol,
+  STATE_KIND_LABEL,
+  TEST_KIND_LABEL,
+} from "@/lib/format";
 
 /** P4.4 / M11.2: what changed, what it reaches, and what the analysis could not prove. */
 export function Overview({ r, id }: { r: AnalysisResult; id: string }) {
@@ -29,6 +38,32 @@ export function Overview({ r, id }: { r: AnalysisResult; id: string }) {
         />
         <Stat value={r.affectedRoutes.length} label="route bị ảnh hưởng" mark="affected" />
       </dl>
+
+      {r.hotspots && r.hotspots.length > 0 && (
+        <Section
+          title="Điểm cần review trước"
+          note="Xếp theo điểm rủi ro: thứ tự ưu tiên từ các luật cố định, không phải xác suất có bug."
+        >
+          <ol className="divide-y divide-rule border-y border-rule">
+            {r.hotspots.slice(0, 5).map((h) => (
+              <li key={`${h.filePath}:${h.line}`} className="grid gap-1 py-2.5 sm:grid-cols-[minmax(0,22rem)_1fr]">
+                <code className="font-mono text-[13px] break-all">
+                  {h.filePath}:{h.line}
+                </code>
+                <span className="text-[13px]">
+                  <span className="font-medium">{RISK_LEVEL_LABEL[h.level]}</span>
+                  <span className="text-muted">: {h.reasons.join("; ")}</span>
+                </span>
+              </li>
+            ))}
+          </ol>
+          <p className="mt-3 text-sm">
+            <Link href={`/analyses/${id}/risks`} className="underline underline-offset-4">
+              Xem tất cả rủi ro và bằng chứng
+            </Link>
+          </p>
+        </Section>
+      )}
 
       <Section title="Symbol đã thay đổi" note="Điểm bắt đầu của mọi đường ảnh hưởng.">
         <table className="w-full text-left text-sm">
@@ -92,6 +127,39 @@ export function Overview({ r, id }: { r: AnalysisResult; id: string }) {
         )}
       </Section>
 
+      {r.affectedState && r.affectedState.length > 0 && (
+        <Section
+          title="State bị ảnh hưởng"
+          note="State dùng chung mà thay đổi ghi vào, và những chỗ đọc nó trong vùng ảnh hưởng."
+        >
+          <ul className="divide-y divide-rule border-y border-rule">
+            {r.affectedState.map((s) => (
+              <li key={s.store.id} className="grid gap-1 py-2.5 sm:grid-cols-[16rem_minmax(0,1fr)]">
+                <span className="text-sm">
+                  <span className="font-mono text-[13px] font-medium">{s.store.name}</span>{" "}
+                  <span className="text-muted">{STATE_KIND_LABEL[s.store.kind] ?? s.store.kind}</span>
+                </span>
+                <span className="text-[13px] text-muted">
+                  ghi bởi {s.changedBy.map((x) => splitSymbol(x).name).join(", ")}
+                  {s.readers.length > 0 && (
+                    <>
+                      ; đọc bởi{" "}
+                      {s.readers.map((x, i) => (
+                        <span key={`${x.symbolId}:${x.line}`}>
+                          {i > 0 && ", "}
+                          <code className="font-mono text-ink">{splitSymbol(x.symbolId).name}</code>
+                          {x.fields?.length ? ` (${x.fields.join(", ")})` : ""}
+                        </span>
+                      ))}
+                    </>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+
       <Section title="Test liên quan" note="Test chạm tới symbol đã thay đổi, qua import hoặc theo tên file.">
         {r.relatedTests.length === 0 ? (
           <Empty>Không tìm thấy test nào liên quan.</Empty>
@@ -109,12 +177,22 @@ export function Overview({ r, id }: { r: AnalysisResult; id: string }) {
         )}
         {r.untestedSymbols.length > 0 && (
           <p className="mt-3 text-sm">
-            <span className="font-medium">Chưa có test chạm tới: </span>
+            <span className="font-medium">Không tìm thấy test liên quan cho: </span>
             {r.untestedSymbols.map((s) => (
               <code key={s} className="mr-2 font-mono text-[12px]">
                 {splitSymbol(s).name}
               </code>
             ))}
+          </p>
+        )}
+        {r.testInventory && (
+          <p className="mt-3 text-[13px] text-muted">
+            Dự án có {r.testInventory.files} file test
+            {r.testInventory.files > 0 &&
+              ` (${Object.entries(r.testInventory.byKind)
+                .map(([k, n]) => `${n} ${TEST_KIND_LABEL[k] ?? k}`)
+                .join(", ")})`}
+            . Không tìm thấy test liên quan không có nghĩa là chưa có test.
           </p>
         )}
       </Section>

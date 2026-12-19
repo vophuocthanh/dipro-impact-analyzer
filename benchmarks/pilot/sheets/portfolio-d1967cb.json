@@ -5,9 +5,9 @@
   "files": 7,
   "labeler": "claude",
   "metrics": {
-    "coldMs": 3350,
-    "warmMs": 252,
-    "rssPeakMB": 3128,
+    "coldMs": 3529,
+    "warmMs": 241,
+    "rssPeakMB": 2801,
     "indexedFiles": 53,
     "changedFilesMissing": [],
     "changedFilesExtra": [],

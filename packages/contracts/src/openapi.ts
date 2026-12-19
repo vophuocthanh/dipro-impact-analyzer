@@ -237,8 +237,24 @@ export const ROUTES: RouteDoc[] = [
     method: "get",
     path: "/analyses/:id/tests",
     tag: "Analyses",
-    summary: "Related tests and untested changed symbols",
-    response: obj("{ relatedTests: RelatedTest[], untestedSymbols: string[] }"),
+    summary: "Related tests, changed symbols with no related test found, and the project's test inventory",
+    response: obj("{ relatedTests: RelatedTest[], untestedSymbols: string[], testInventory: TestInventory | null }"),
+  },
+  {
+    method: "get",
+    path: "/analyses/:id/risks",
+    tag: "Analyses",
+    summary: "Rule-based risks of the change and review hotspots",
+    description:
+      "Each risk lists the rules that fired with weight, value, reason and file:line evidence. The score (0-100) is an internal review priority, not a probability of a bug. Weights: `.dipro/config.json` `risk.weights`.",
+    response: obj("{ risks: RiskFinding[], hotspots: ReviewHotspot[], scoreNote: string }"),
+  },
+  {
+    method: "get",
+    path: "/analyses/:id/state",
+    tag: "Analyses",
+    summary: "Shared state (Redux slice, Zustand store, React context, query key) the change writes, and its readers",
+    response: obj("{ affectedState: AffectedState[] }"),
   },
 
   {

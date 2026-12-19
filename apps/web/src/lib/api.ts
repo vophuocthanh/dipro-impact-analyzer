@@ -9,6 +9,7 @@ import type {
   FileDiffResponse,
   GraphResponse,
   ImpactsResponse,
+  RisksResponse,
   SourceResponse,
   TestsResponse,
 } from "@dipro/contracts";
@@ -69,6 +70,7 @@ export const api = {
   changes: (id: string) => call<ChangesResponse>("GET", `/analyses/${id}/changes`),
   impacts: (id: string) => call<ImpactsResponse>("GET", `/analyses/${id}/impacts${q({ limit: 500 })}`),
   tests: (id: string) => call<TestsResponse>("GET", `/analyses/${id}/tests`),
+  risks: (id: string) => call<RisksResponse>("GET", `/analyses/${id}/risks`),
   source: (id: string, path: string, from: number, to: number) =>
     call<SourceResponse>("GET", `/analyses/${id}/source${q({ path, from, to })}`),
   fileDiff: (id: string, path: string) => call<FileDiffResponse>("GET", `/analyses/${id}/diff${q({ path })}`),

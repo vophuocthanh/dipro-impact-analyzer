@@ -1,12 +1,29 @@
-import type { ChangedSymbol, ImpactFinding, RelatedTest, TestKind } from "@dipro/domain";
+import type { ChangedSymbol, ImpactFinding, RelatedTest, TestInventory, TestKind } from "@dipro/domain";
 import { isTestFile } from "../classify/classify.ts";
 
-const testKind = (p: string): TestKind =>
-  /(^|\/)(e2e|cypress|playwright)\/|\.e2e\./.test(p)
+/** M09.1 kind by path convention: folder or infix first, then `.tsx`/`.jsx` (renders) = component. */
+export const testKind = (p: string): TestKind =>
+  /(^|\/)(e2e|cypress|playwright)\/|\.(e2e|cy)\./.test(p)
     ? "e2e"
     : /(^|\/)integration\/|\.integration\./.test(p)
       ? "integration"
-      : "unit";
+      : /(^|\/)api\/|\.api\.(test|spec)\./.test(p)
+        ? "api"
+        : /\.[jt]sx$/.test(p)
+          ? "component"
+          : "unit";
+
+export function testInventory(files: string[], testDirs: string[] = []): TestInventory {
+  const byKind: TestInventory["byKind"] = {};
+  let n = 0;
+  for (const f of files)
+    if (isTestFile(f, testDirs)) {
+      n++;
+      const k = testKind(f);
+      byKind[k] = (byKind[k] ?? 0) + 1;
+    }
+  return { files: n, byKind };
+}
 
 const stem = (p: string) => p.slice(p.lastIndexOf("/") + 1).replace(/\.[cm]?[jt]sx?$/, "");
 

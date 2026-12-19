@@ -120,6 +120,18 @@ describe("analysis lifecycle (P3.4)", () => {
     expect(mem.results.get(run.id)!.changedSymbols[0]!.after).toEqual({ startLine: 1, endLine: 2 });
   });
 
+  it("serves risks, state and tests of a run saved before V2 as empty, with the score note", async () => {
+    const { svc, jobs } = setup(async () => RESULT); // RESULT has no risks / affectedState / testInventory
+    const p = await svc.registerProject("/home/me/repo");
+    const run = await svc.startAnalysis(p.id, { base: "main", head: "feature" });
+    await jobs.idle();
+    const risks = await svc.getRisks(run.id);
+    expect(risks).toMatchObject({ risks: [], hotspots: [] });
+    expect(risks.scoreNote).toMatch(/not a probability/);
+    expect(await svc.getState(run.id)).toEqual({ affectedState: [] });
+    expect((await svc.getTests(run.id)).testInventory).toBeNull();
+  });
+
   it("cancels a running analysis through its AbortSignal", async () => {
     const { svc, jobs } = setup(
       (req) =>

@@ -30,6 +30,8 @@ export const GRAPH_MAX_NODES = 500;
 /** Longest source excerpt one request may read. */
 export const SOURCE_MAX_LINES = 400;
 export const GRAPH_MAX_DEPTH = 5;
+export const RISK_SCORE_NOTE =
+  "Risk score: an internal review priority from deterministic rules (sum of weight × value, capped at 100). It is not a probability of a bug.";
 const UNFINISHED = new Set<AnalysisRecord["status"]>(["pending", "running"]);
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -237,7 +239,20 @@ export function createServices(d: ServiceDeps) {
     },
     async getTests(id: string) {
       const r = await result(id);
-      return { relatedTests: r.relatedTests, untestedSymbols: r.untestedSymbols };
+      return {
+        relatedTests: r.relatedTests,
+        untestedSymbols: r.untestedSymbols,
+        testInventory: r.testInventory ?? null,
+      };
+    },
+    /** M07 / M10.2. Empty for runs saved before risk scoring existed. */
+    async getRisks(id: string) {
+      const r = await result(id);
+      return { risks: r.risks ?? [], hotspots: r.hotspots ?? [], scoreNote: RISK_SCORE_NOTE };
+    },
+    /** M06.5 */
+    async getState(id: string) {
+      return { affectedState: (await result(id)).affectedState ?? [] };
     },
 
     async graph(

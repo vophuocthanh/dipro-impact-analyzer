@@ -1,4 +1,4 @@
-import type { AnalysisLimit, ChangeCategory, SymbolChangeType } from "@dipro/domain";
+import type { RiskLevel, AnalysisLimit, ChangeCategory, SymbolChangeType } from "@dipro/domain";
 
 /**
  * Benchmark case: a tiny git repo (base commit -> head commit or working tree) and hand-labelled ground truth.
@@ -36,6 +36,10 @@ export interface BenchCase {
     /** Complete set: `testFile via`. */
     tests?: string[];
     untested?: string[];
+    /** Complete set of affected state: `kind name -> readers in the zone (sorted, comma-separated)`. */
+    state?: string[];
+    /** Risk of these changed symbols: level and the exact set of rules that fired. */
+    risks?: Record<string, { level: RiskLevel; rules: string[] }>;
   };
 }
 
@@ -803,6 +807,272 @@ export const CASES: BenchCase[] = [
         "src/hooks/useSpeech.ts#useSpeech",
         "src/components/Speaker.tsx#Speaker",
       ],
+    },
+  },
+  {
+    name: "33-redux-slice-change",
+    covers:
+      "P5.1/P5.2: a reducer change reaches what reads the slice through useSelector / RootState selectors, by store key",
+    files: {
+      "tsconfig.json": TSCONFIG,
+      "src/state/user-slice.ts": [
+        `import { createSlice } from "@reduxjs/toolkit";`,
+        `export const userSlice = createSlice({`,
+        `  name: "user",`,
+        `  initialState: { name: "", role: "guest" },`,
+        `  reducers: { rename: (s, a: { payload: string }) => { s.name = a.payload; } },`,
+        `});`,
+        ``,
+      ].join("\n"),
+      "src/state/settings-slice.ts": `import { createSlice } from "@reduxjs/toolkit";\nexport const settingsSlice = createSlice({ name: "settings", initialState: { theme: "light" }, reducers: {} });\n`,
+      "src/state/store.ts": [
+        `import { configureStore } from "@reduxjs/toolkit";`,
+        `import { userSlice } from "./user-slice";`,
+        `import { settingsSlice } from "./settings-slice";`,
+        `export const store = configureStore({ reducer: { user: userSlice.reducer, settings: settingsSlice.reducer } });`,
+        `export type RootState = ReturnType<typeof store.getState>;`,
+        ``,
+      ].join("\n"),
+      "src/state/selectors.ts": `import type { RootState } from "./store";\nexport const selectIsAdmin = (state: RootState) => state.user.role === "admin";\n`,
+      "src/components/Header.tsx": `import { useSelector } from "react-redux";\nimport type { RootState } from "@/state/store";\nexport function Header() { const name = useSelector((s: RootState) => s.user.name); return <h1>{name}</h1>; }\n`,
+      "src/components/AdminBadge.tsx": `import { useSelector } from "react-redux";\nimport { selectIsAdmin } from "@/state/selectors";\nexport function AdminBadge() { return useSelector(selectIsAdmin) ? <b>admin</b> : null; }\n`,
+      "src/components/Footer.tsx": `import { useSelector } from "react-redux";\nimport type { RootState } from "@/state/store";\nexport function Footer() { const t = useSelector((s: RootState) => s.settings.theme); return <footer>{t}</footer>; }\n`,
+    },
+    change: {
+      "src/state/user-slice.ts": [
+        `import { createSlice } from "@reduxjs/toolkit";`,
+        `export const userSlice = createSlice({`,
+        `  name: "user",`,
+        `  initialState: { name: "", role: "guest" },`,
+        `  reducers: { rename: (s, a: { payload: string }) => { s.name = a.payload.trim(); } },`,
+        `});`,
+        ``,
+      ].join("\n"),
+    },
+    expect: {
+      changed: { "src/state/user-slice.ts#userSlice": ["body_changed"] },
+      // Footer reads the settings slice only. The store references the slice's reducer directly.
+      affected: [
+        "src/state/store.ts#store",
+        "src/state/selectors.ts#selectIsAdmin",
+        "src/components/Header.tsx#Header",
+        "src/components/AdminBadge.tsx#AdminBadge",
+      ],
+      state: ["redux_slice user -> src/components/Header.tsx#Header,src/state/selectors.ts#selectIsAdmin"],
+      risks: {
+        "src/state/user-slice.ts#userSlice": {
+          level: "medium",
+          rules: ["state-change", "wide-reach", "no-related-test"],
+        },
+      },
+    },
+  },
+  {
+    name: "34-context-provider-change",
+    covers: "P5.1/P5.2: the value a context provider puts in reaches every useContext reader of that context",
+    files: {
+      "tsconfig.json": TSCONFIG,
+      "src/auth/context.tsx": [
+        `import { createContext, useContext, useState, type ReactNode } from "react";`,
+        `export const AuthContext = createContext<{ user: string } | null>(null);`,
+        `export function AuthProvider({ children }: { children: ReactNode }) {`,
+        `  const [user] = useState("guest");`,
+        `  return <AuthContext.Provider value={{ user }}>{children}</AuthContext.Provider>;`,
+        `}`,
+        `export const useAuth = () => useContext(AuthContext);`,
+        ``,
+      ].join("\n"),
+      "src/components/Profile.tsx": `import { useAuth } from "@/auth/context";\nexport function Profile() { return <p>{useAuth()?.user}</p>; }\n`,
+      "src/components/Nav.tsx": `import { useContext } from "react";\nimport { AuthContext } from "@/auth/context";\nexport function Nav() { return <nav>{useContext(AuthContext)?.user}</nav>; }\n`,
+      "src/components/Plain.tsx": `export function Plain() { return <p>static</p>; }\n`,
+    },
+    change: {
+      "src/auth/context.tsx": [
+        `import { createContext, useContext, useState, type ReactNode } from "react";`,
+        `export const AuthContext = createContext<{ user: string } | null>(null);`,
+        `export function AuthProvider({ children }: { children: ReactNode }) {`,
+        `  const [user] = useState(() => localStorage.getItem("user") ?? "guest");`,
+        `  return <AuthContext.Provider value={{ user }}>{children}</AuthContext.Provider>;`,
+        `}`,
+        `export const useAuth = () => useContext(AuthContext);`,
+        ``,
+      ].join("\n"),
+    },
+    expect: {
+      changed: { "src/auth/context.tsx#AuthProvider": ["body_changed"] },
+      affected: [
+        "src/auth/context.tsx#AuthContext",
+        "src/auth/context.tsx#useAuth",
+        "src/components/Profile.tsx#Profile",
+        "src/components/Nav.tsx#Nav",
+      ],
+      state: ["react_context AuthContext -> src/auth/context.tsx#useAuth,src/components/Nav.tsx#Nav"],
+    },
+  },
+  {
+    name: "35-query-invalidation-precise",
+    covers: "P5.1/P5.2: invalidateQueries reaches readers whose key it prefixes, through a key factory; not other keys",
+    files: {
+      "tsconfig.json": TSCONFIG,
+      "src/query/keys.ts": [
+        `export const todoKeys = {`,
+        `  all: ["todos"] as const,`,
+        `  list: (f: string) => [...todoKeys.all, "list", f] as const,`,
+        `  detail: (id: string) => [...todoKeys.all, "detail", id] as const,`,
+        `};`,
+        ``,
+      ].join("\n"),
+      "src/query/mutations.ts": [
+        `import { useMutation, useQueryClient } from "@tanstack/react-query";`,
+        `import { todoKeys } from "./keys";`,
+        `export function useAddTodo() {`,
+        `  const qc = useQueryClient();`,
+        `  return useMutation({ mutationFn: async (t: string) => t, onSuccess: () => qc.invalidateQueries({ queryKey: todoKeys.all }) });`,
+        `}`,
+        `export function useRenameTodo(id: string) {`,
+        `  const qc = useQueryClient();`,
+        `  return useMutation({`,
+        `    mutationFn: async (t: string) => t,`,
+        `    onSuccess: () => qc.invalidateQueries({ queryKey: todoKeys.detail(id) }),`,
+        `  });`,
+        `}`,
+        ``,
+      ].join("\n"),
+      "src/components/TodoList.tsx": `import { useQuery } from "@tanstack/react-query";\nimport { todoKeys } from "@/query/keys";\nexport function TodoList() { const q = useQuery({ queryKey: todoKeys.list("open"), queryFn: async () => [] }); return <ul>{q.data?.length}</ul>; }\n`,
+      "src/components/TodoDetail.tsx": `import { useQuery } from "@tanstack/react-query";\nimport { todoKeys } from "@/query/keys";\nexport function TodoDetail({ id }: { id: string }) { const q = useQuery({ queryKey: todoKeys.detail(id), queryFn: async () => id }); return <p>{q.data}</p>; }\n`,
+      "src/components/Stats.tsx": `import { useQuery } from "@tanstack/react-query";\nexport function Stats() { const q = useQuery({ queryKey: ["stats"], queryFn: async () => 1 }); return <p>{q.data}</p>; }\n`,
+      "src/components/RenameButton.tsx": `import { useRenameTodo } from "@/query/mutations";\nexport function RenameButton({ id }: { id: string }) { const m = useRenameTodo(id); return <button onClick={() => m.mutate("x")} />; }\n`,
+    },
+    change: {
+      "src/query/mutations.ts": [
+        `import { useMutation, useQueryClient } from "@tanstack/react-query";`,
+        `import { todoKeys } from "./keys";`,
+        `export function useAddTodo() {`,
+        `  const qc = useQueryClient();`,
+        `  return useMutation({ mutationFn: async (t: string) => t, onSuccess: () => qc.invalidateQueries({ queryKey: todoKeys.all }) });`,
+        `}`,
+        `export function useRenameTodo(id: string) {`,
+        `  const qc = useQueryClient();`,
+        `  return useMutation({`,
+        `    mutationFn: async (t: string) => t,`,
+        `    onSuccess: () => qc.invalidateQueries({ queryKey: todoKeys.detail(id), refetchType: "all" }),`,
+        `  });`,
+        `}`,
+        ``,
+      ].join("\n"),
+    },
+    expect: {
+      changed: { "src/query/mutations.ts#useRenameTodo": ["body_changed"] },
+      // ["todos","detail",id] cannot address ["todos","list",f] nor ["stats"].
+      affected: ["src/components/RenameButton.tsx#RenameButton", "src/components/TodoDetail.tsx#TodoDetail"],
+      state: ["query_key todos -> src/components/TodoDetail.tsx#TodoDetail"],
+    },
+  },
+  {
+    name: "36-zustand-store-change",
+    covers: "P5.1: a Zustand store is listed with the components that select from it",
+    files: {
+      "tsconfig.json": TSCONFIG,
+      "src/store/counter.ts": [
+        `import { create } from "zustand";`,
+        `type S = { count: number; inc: () => void };`,
+        `export const useCounter = create<S>()((set) => ({ count: 0, inc: () => set((s) => ({ count: s.count + 1 })) }));`,
+        ``,
+      ].join("\n"),
+      "src/components/Counter.tsx": `import { useCounter } from "@/store/counter";\nexport function Counter() { const n = useCounter((s) => s.count); return <p>{n}</p>; }\n`,
+    },
+    change: {
+      "src/store/counter.ts": [
+        `import { create } from "zustand";`,
+        `type S = { count: number; inc: () => void };`,
+        `export const useCounter = create<S>()((set) => ({ count: 0, inc: () => set((s) => ({ count: s.count + 2 })) }));`,
+        ``,
+      ].join("\n"),
+    },
+    expect: {
+      changed: { "src/store/counter.ts#useCounter": ["body_changed"] },
+      affected: ["src/components/Counter.tsx#Counter"],
+      state: ["zustand_store useCounter -> src/components/Counter.tsx#Counter"],
+    },
+  },
+  {
+    name: "37-affected-writer-does-not-spread",
+    covers: "P5.2: a writer reached only through a call still invalidates the same keys: its readers are not affected",
+    files: {
+      "tsconfig.json": TSCONFIG,
+      "src/lib/title.ts": `export const title = (t: string) => t;\n`,
+      "src/query/mutations.ts": [
+        `import { useMutation, useQueryClient } from "@tanstack/react-query";`,
+        `import { title } from "@/lib/title";`,
+        `export function useAddTodo() {`,
+        `  const qc = useQueryClient();`,
+        `  return useMutation({ mutationFn: async (t: string) => title(t), onSuccess: () => qc.invalidateQueries({ queryKey: ["todos"] }) });`,
+        `}`,
+        ``,
+      ].join("\n"),
+      "src/components/TodoList.tsx": `import { useQuery } from "@tanstack/react-query";\nexport function TodoList() { const q = useQuery({ queryKey: ["todos", "list"], queryFn: async () => [] }); return <ul>{q.data?.length}</ul>; }\n`,
+    },
+    change: { "src/lib/title.ts": `export const title = (t: string) => t.trim();\n` },
+    expect: {
+      changed: { "src/lib/title.ts#title": ["body_changed"] },
+      affected: ["src/query/mutations.ts#useAddTodo"],
+      state: [],
+    },
+  },
+  {
+    name: "38-route-group-layout",
+    covers: "P1 routes: a route group's layout wraps only the routes in its folder, though groups share the URL /",
+    files: {
+      "tsconfig.json": TSCONFIG,
+      "src/components/Shell.tsx": `export function Shell({ children }: { children: React.ReactNode }) { return <main>{children}</main>; }\n`,
+      "src/app/(app)/layout.tsx": `import { Shell } from "@/components/Shell";\nexport default function AppLayout({ children }: { children: React.ReactNode }) { return <Shell>{children}</Shell>; }\n`,
+      "src/app/(app)/dashboard/page.tsx": `export default function Dashboard() { return <p>d</p>; }\n`,
+      "src/app/(auth)/login/page.tsx": `export default function Login() { return <p>l</p>; }\n`,
+    },
+    change: {
+      "src/components/Shell.tsx": `export function Shell({ children }: { children: React.ReactNode }) { return <main className="x">{children}</main>; }\n`,
+    },
+    expect: {
+      changed: { "src/components/Shell.tsx#Shell": ["body_changed"] },
+      affected: ["src/app/(app)/layout.tsx#AppLayout"],
+      routes: ["src/app/(app)/layout.tsx", "src/app/(app)/dashboard/page.tsx"],
+    },
+  },
+  {
+    name: "39-mutation-payload-not-cache-write",
+    covers: "P5.2: a changed mutation payload, with the invalidation untouched, does not reach the key's readers",
+    files: {
+      "tsconfig.json": TSCONFIG,
+      "src/query/mutations.ts": [
+        `import { useMutation, useQueryClient } from "@tanstack/react-query";`,
+        `export function useReview() {`,
+        `  const qc = useQueryClient();`,
+        `  return useMutation({`,
+        `    mutationFn: async (id: string) => id,`,
+        `    onSuccess: () => qc.invalidateQueries({ queryKey: ["dashboard"] }),`,
+        `  });`,
+        `}`,
+        ``,
+      ].join("\n"),
+      "src/components/Dashboard.tsx": `import { useQuery } from "@tanstack/react-query";\nexport function Dashboard() { const q = useQuery({ queryKey: ["dashboard"], queryFn: async () => 1 }); return <p>{q.data}</p>; }\n`,
+    },
+    change: {
+      "src/query/mutations.ts": [
+        `import { useMutation, useQueryClient } from "@tanstack/react-query";`,
+        `export function useReview() {`,
+        `  const qc = useQueryClient();`,
+        `  return useMutation({`,
+        `    mutationFn: async (id: string) => id.trim(),`,
+        `    onSuccess: () => qc.invalidateQueries({ queryKey: ["dashboard"] }),`,
+        `  });`,
+        `}`,
+        ``,
+      ].join("\n"),
+    },
+    expect: {
+      changed: { "src/query/mutations.ts#useReview": ["body_changed"] },
+      affected: [],
+      state: [],
     },
   },
 ];

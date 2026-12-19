@@ -320,6 +320,17 @@ snapshot ở cache đĩa thay vì bảng blob; `changed_symbols`/`finding_feedba
 | P5.5 | M10.2 Review hotspots (từ risk + change classification)                                                                                                                   |                                                                            |
 | P5.6 | Risk Center (M11.5)                                                                                                                                                       |                                                                            |
 
+**Chạy lại Gate V1 sau Phase 5 (2026-12-19): vẫn ĐẠT.** 747 mục, recall 100%, precision 99,9%, 0 crash.
+
+- Khi thêm cạnh state, pilot lộ ra một lỗi cũ ở cả tool lẫn oracle: layout của một route group, ví dụ `(app)/layout.tsx`, được tính là bao luôn các route của group khác, vì các group có chung URL `/`. Như vậy 78 mục trước đây được tính là đúng thực ra là sai. Cả hai bên đều đã được sửa để xét theo thư mục (case 38).
+- Precision 99,9% của lần đo trước vì thế bị đánh giá cao hơn thực tế.
+
+**Trạng thái Phase 5 (2026-12-19): đã làm P5.1–P5.6** ([ADR-012](../adr/ADR-012-state-and-risk.md)). Benchmark có thêm case 33–36. Risk Engine có unit test. E2E đi qua Risk Center. Còn lại:
+
+- State mới ở cấp slice/khóa (field chỉ được liệt kê, chưa dùng để lọc).
+- Chưa có feedback cho risk (M07.5).
+- Chưa có luật cho các nhóm Concurrency, Performance, Error handling.
+
 ### Phase 6 — V2: AI layer (2,5 tuần)
 
 | Task | Mô tả                                                                                                                                                                            | AC                                         |

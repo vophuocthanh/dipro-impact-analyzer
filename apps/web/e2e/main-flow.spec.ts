@@ -24,6 +24,19 @@ test("add a project, analyze a branch, follow the impact to its evidence", async
   await expect(page.getByRole("region", { name: "Symbol đã thay đổi" }).getByText("total")).toBeVisible();
   await expect(page.getByRole("region", { name: "Route bị ảnh hưởng" }).getByText("/checkout")).toBeVisible();
 
+  // P5.5 / P5.6: hotspots on the overview, then every risk with its rules, evidence and what to check.
+  await expect(
+    page.getByRole("region", { name: "Điểm cần review trước" }).getByText("src/lib/price.ts:1"),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Rủi ro", exact: true }).click();
+  await expect(page.getByText("Không phải xác suất có bug.")).toBeVisible();
+  const risk = page.getByRole("listitem").filter({ hasText: "no-related-test" }).first();
+  await expect(risk).toContainText("total");
+  await expect(risk).toContainText("wide-reach");
+  await risk.getByRole("button", { name: "src/lib/price.ts:1" }).first().click();
+  await expect(page.getByLabel("src/lib/price.ts, quanh dòng 1")).toContainText("return a * 2;");
+  await page.getByRole("link", { name: "Tổng quan", exact: true }).click();
+
   // P4.5: the chain total → Cart → Checkout, with the line that proves the first hop.
   await page.getByRole("link", { name: "Ảnh hưởng", exact: true }).click();
   const checkout = page.getByRole("button", { name: /Checkout/ }).first();

@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import { z } from "zod";
 import type { DiproConfig } from "@dipro/domain";
+import { RISK_RULE_IDS } from "../risk/risk.ts";
 
 export const CONFIG_FILE = ".dipro/config.json";
 
@@ -11,6 +12,11 @@ const Schema = z
     sourceDirs: z.array(z.string().min(1)).default([]),
     testDirs: z.array(z.string().min(1)).default([]),
     redactSource: z.boolean().default(true),
+    /** Rule weights, 0..100; 0 turns a rule off. Unknown rule ids are rejected so a typo is not silently ignored. */
+    risk: z
+      .object({ weights: z.partialRecord(z.enum(RISK_RULE_IDS as [string, ...string[]]), z.number().min(0).max(100)) })
+      .strict()
+      .optional(),
   })
   .strict();
 

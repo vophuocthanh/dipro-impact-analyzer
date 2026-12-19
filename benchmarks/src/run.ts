@@ -85,6 +85,27 @@ async function runCase(c: BenchCase): Promise<CaseResult> {
       if (!r.cycles.some((x) => x.join() === [...cyc].sort().join())) checks.push(`missing cycle ${cyc.join(" <-> ")}`);
     if (c.expect.cycles && r.cycles.length !== c.expect.cycles.length)
       checks.push(`expected ${c.expect.cycles.length} cycles, got ${r.cycles.length}`);
+    if (c.expect.state) {
+      const got = (r.affectedState ?? []).map(
+        (s) =>
+          `${s.store.kind} ${s.store.name} -> ${s.readers
+            .map((x) => x.symbolId)
+            .sort()
+            .join(",")}`,
+      );
+      for (const w of c.expect.state) if (!got.includes(w)) checks.push(`missing state ${w}`);
+      for (const g of got) if (!c.expect.state.includes(g)) checks.push(`extra state ${g}`);
+    }
+    for (const [id, want] of Object.entries(c.expect.risks ?? {})) {
+      const risk = r.risks?.find((x) => x.symbolId === id);
+      const rules = risk?.factors
+        .map((f) => f.rule)
+        .sort()
+        .join(",");
+      if (!risk || risk.level !== want.level || rules !== [...want.rules].sort().join(","))
+        checks.push(`risk ${id}: want ${want.level} [${want.rules.join(",")}], got ${risk?.level} [${rules ?? ""}]`);
+      if (risk?.factors.some((f) => !f.evidence.length)) checks.push(`risk ${id}: factor without evidence`);
+    }
     return {
       name: c.name,
       ms: Date.now() - started,

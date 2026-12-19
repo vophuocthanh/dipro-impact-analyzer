@@ -38,6 +38,7 @@ const DependencyKind = z.enum([
   "implements",
   "references",
   "http",
+  "state",
 ]);
 const ExtractionMethod = z.enum([
   "typechecker",
@@ -46,6 +47,7 @@ const ExtractionMethod = z.enum([
   "broken-import",
   "url-match",
   "member-name",
+  "state-key",
 ]);
 
 export const SourceEvidenceSchema = z.object({

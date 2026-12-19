@@ -5,9 +5,9 @@
   "files": 13,
   "labeler": "claude",
   "metrics": {
-    "coldMs": 12957,
-    "warmMs": 526,
-    "rssPeakMB": 2864,
+    "coldMs": 12649,
+    "warmMs": 545,
+    "rssPeakMB": 2751,
     "indexedFiles": 788,
     "changedFilesMissing": [],
     "changedFilesExtra": [],
@@ -82,188 +82,6 @@
       ]
     },
     {
-      "key": "route:/ src/app/(auth)/layout.tsx",
-      "kind": "route",
-      "tool": true,
-      "oracle": true,
-      "truth": true
-    },
-    {
-      "key": "route:/ src/app/(marketing)/layout.tsx",
-      "kind": "route",
-      "tool": true,
-      "oracle": true,
-      "truth": true
-    },
-    {
-      "key": "route:/ src/app/(marketing)/page.tsx",
-      "kind": "route",
-      "tool": true,
-      "oracle": true,
-      "truth": true
-    },
-    {
-      "key": "route:/ src/app/error.tsx",
-      "kind": "route",
-      "tool": true,
-      "oracle": true,
-      "truth": true
-    },
-    {
-      "key": "route:/ src/app/layout.tsx",
-      "kind": "route",
-      "tool": true,
-      "oracle": true,
-      "truth": true
-    },
-    {
-      "key": "route:/ src/app/not-found.tsx",
-      "kind": "route",
-      "tool": true,
-      "oracle": true,
-      "truth": true
-    },
-    {
-      "key": "route:/admin src/app/(admin)/admin/layout.tsx",
-      "kind": "route",
-      "tool": true,
-      "oracle": true,
-      "truth": true
-    },
-    {
-      "key": "route:/admin src/app/(admin)/admin/page.tsx",
-      "kind": "route",
-      "tool": true,
-      "oracle": true,
-      "truth": true
-    },
-    {
-      "key": "route:/admin/grammar src/app/(admin)/admin/grammar/page.tsx",
-      "kind": "route",
-      "tool": true,
-      "oracle": true,
-      "truth": true
-    },
-    {
-      "key": "route:/admin/grammar/[id] src/app/(admin)/admin/grammar/[id]/page.tsx",
-      "kind": "route",
-      "tool": true,
-      "oracle": true,
-      "truth": true
-    },
-    {
-      "key": "route:/admin/grammar/new src/app/(admin)/admin/grammar/new/page.tsx",
-      "kind": "route",
-      "tool": true,
-      "oracle": true,
-      "truth": true
-    },
-    {
-      "key": "route:/admin/lessons src/app/(admin)/admin/lessons/page.tsx",
-      "kind": "route",
-      "tool": true,
-      "oracle": true,
-      "truth": true
-    },
-    {
-      "key": "route:/admin/lessons/[id] src/app/(admin)/admin/lessons/[id]/page.tsx",
-      "kind": "route",
-      "tool": true,
-      "oracle": true,
-      "truth": true
-    },
-    {
-      "key": "route:/admin/lessons/new src/app/(admin)/admin/lessons/new/page.tsx",
-      "kind": "route",
-      "tool": true,
-      "oracle": true,
-      "truth": true
-    },
-    {
-      "key": "route:/admin/listening src/app/(admin)/admin/listening/page.tsx",
-      "kind": "route",
-      "tool": true,
-      "oracle": true,
-      "truth": true
-    },
-    {
-      "key": "route:/admin/listening/[id] src/app/(admin)/admin/listening/[id]/page.tsx",
-      "kind": "route",
-      "tool": true,
-      "oracle": true,
-      "truth": true
-    },
-    {
-      "key": "route:/admin/listening/new src/app/(admin)/admin/listening/new/page.tsx",
-      "kind": "route",
-      "tool": true,
-      "oracle": true,
-      "truth": true
-    },
-    {
-      "key": "route:/admin/quizzes src/app/(admin)/admin/quizzes/page.tsx",
-      "kind": "route",
-      "tool": true,
-      "oracle": true,
-      "truth": true
-    },
-    {
-      "key": "route:/admin/quizzes/[id] src/app/(admin)/admin/quizzes/[id]/page.tsx",
-      "kind": "route",
-      "tool": true,
-      "oracle": true,
-      "truth": true
-    },
-    {
-      "key": "route:/admin/quizzes/new src/app/(admin)/admin/quizzes/new/page.tsx",
-      "kind": "route",
-      "tool": true,
-      "oracle": true,
-      "truth": true
-    },
-    {
-      "key": "route:/admin/scenarios src/app/(admin)/admin/scenarios/page.tsx",
-      "kind": "route",
-      "tool": true,
-      "oracle": true,
-      "truth": true
-    },
-    {
-      "key": "route:/admin/scenarios/[id] src/app/(admin)/admin/scenarios/[id]/page.tsx",
-      "kind": "route",
-      "tool": true,
-      "oracle": true,
-      "truth": true
-    },
-    {
-      "key": "route:/admin/scenarios/new src/app/(admin)/admin/scenarios/new/page.tsx",
-      "kind": "route",
-      "tool": true,
-      "oracle": true,
-      "truth": true
-    },
-    {
-      "key": "route:/admin/vocabulary src/app/(admin)/admin/vocabulary/page.tsx",
-      "kind": "route",
-      "tool": true,
-      "oracle": true,
-      "truth": true
-    },
-    {
-      "key": "route:/admin/vocabulary/[id] src/app/(admin)/admin/vocabulary/[id]/page.tsx",
-      "kind": "route",
-      "tool": true,
-      "oracle": true,
-      "truth": true
-    },
-    {
-      "key": "route:/admin/vocabulary/new src/app/(admin)/admin/vocabulary/new/page.tsx",
-      "kind": "route",
-      "tool": true,
-      "oracle": true,
-      "truth": true
-    },
-    {
       "key": "route:/bookmarks src/app/(app)/bookmarks/page.tsx",
       "kind": "route",
       "tool": true,
@@ -300,13 +118,6 @@
     },
     {
       "key": "route:/drills src/app/(app)/drills/page.tsx",
-      "kind": "route",
-      "tool": true,
-      "oracle": true,
-      "truth": true
-    },
-    {
-      "key": "route:/forgot-password src/app/(auth)/forgot-password/page.tsx",
       "kind": "route",
       "tool": true,
       "oracle": true,
@@ -376,13 +187,6 @@
       "truth": true
     },
     {
-      "key": "route:/login src/app/(auth)/login/page.tsx",
-      "kind": "route",
-      "tool": true,
-      "oracle": true,
-      "truth": true
-    },
-    {
       "key": "route:/meetings src/app/(app)/meetings/page.tsx",
       "kind": "route",
       "tool": true,
@@ -405,20 +209,6 @@
     },
     {
       "key": "route:/numbers src/app/(app)/numbers/page.tsx",
-      "kind": "route",
-      "tool": true,
-      "oracle": true,
-      "truth": true
-    },
-    {
-      "key": "route:/offline src/app/offline/page.tsx",
-      "kind": "route",
-      "tool": true,
-      "oracle": true,
-      "truth": true
-    },
-    {
-      "key": "route:/onboarding src/app/(onboarding)/onboarding/page.tsx",
       "kind": "route",
       "tool": true,
       "oracle": true,
@@ -496,20 +286,6 @@
     },
     {
       "key": "route:/quizzes/attempts/[attemptId] src/app/(app)/quizzes/attempts/[attemptId]/page.tsx",
-      "kind": "route",
-      "tool": true,
-      "oracle": true,
-      "truth": true
-    },
-    {
-      "key": "route:/register src/app/(auth)/register/page.tsx",
-      "kind": "route",
-      "tool": true,
-      "oracle": true,
-      "truth": true
-    },
-    {
-      "key": "route:/reset-password src/app/(auth)/reset-password/page.tsx",
       "kind": "route",
       "tool": true,
       "oracle": true,

@@ -8,6 +8,7 @@ import { StatusText } from "./status";
 const TABS = [
   ["", "Tổng quan"],
   ["/impacts", "Ảnh hưởng"],
+  ["/risks", "Rủi ro"],
   ["/graph", "Đồ thị phụ thuộc"],
   ["/diff", "Diff"],
 ] as const;

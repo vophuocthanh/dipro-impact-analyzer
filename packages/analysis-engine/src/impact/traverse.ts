@@ -120,6 +120,9 @@ export function traceImpact(
       const types = followsTypes(node, v.depth) && !v.viaMember;
       for (const e of reverse.get(node) ?? []) {
         if (visited.has(e.from)) continue;
+        // Shared state carries a change only from code that writes differently: the writer itself changed.
+        // A writer that is merely affected (it renders or calls changed code) still writes the same way.
+        if (e.kind === "state" && v.depth > 0) continue;
         const typeOnly = e.kind === "type_ref" || e.kind === "implements";
         if (typeOnly && !types) continue;
         const intoTypeDecl = TYPE_KINDS.has(symbols.get(e.from)?.kind ?? "module");
@@ -160,7 +163,7 @@ function explain(path: string[], evidence: DependencyEdge["evidence"][], source?
 export function findCycles(edges: DependencyEdge[]): string[][] {
   const adj = new Map<string, Set<string>>();
   for (const e of edges) {
-    if (e.kind === "type_ref") continue;
+    if (e.kind === "type_ref" || e.kind === "state") continue; // state edges follow data, not imports
     const a = fileOf(e.from);
     const b = fileOf(e.to);
     if (a === b) continue;
@@ -221,9 +224,14 @@ export function affectedRoutes(
     if (!via) continue;
     out.set(r.filePath, { ...r, viaSymbolId: via });
   }
+  // A layout wraps the route files below its own folder. By folder, not URL: the `(app)` and `(auth)` route
+  // groups share the URL `/`, but `(app)/layout.tsx` does not wrap `(auth)/login`.
   for (const r of [...out.values()]) {
-    if (r.kind === "layout" || r.kind === "template")
-      pull([r.path === "/" || r.path === "/*" ? "" : r.path], r.viaSymbolId, r.filePath);
+    if (r.kind !== "layout" && r.kind !== "template") continue;
+    const dir = r.filePath.slice(0, r.filePath.lastIndexOf("/") + 1);
+    for (const c of routes)
+      if (!out.has(c.filePath) && c.filePath.startsWith(dir))
+        out.set(c.filePath, { ...c, viaSymbolId: r.viaSymbolId, viaLayout: r.filePath });
   }
   for (const m of middleware) {
     const via = touched.get(m.filePath);

@@ -74,3 +74,38 @@ export const LIMIT_LABEL: Record<string, string> = {
   config: "Cấu hình",
   "workspace-build-output": "Package workspace trỏ vào bản build",
 };
+
+export const RISK_CATEGORY_LABEL: Record<string, string> = {
+  authentication: "Xác thực",
+  security: "Bảo mật",
+  api_compatibility: "Tương thích API",
+  data_integrity: "Toàn vẹn dữ liệu",
+  state_management: "Quản lý state",
+  validation: "Validation",
+  ui_behavior: "Giao diện",
+  test_coverage: "Test",
+  shared_code: "Code dùng chung",
+  configuration: "Cấu hình",
+};
+
+export const RISK_LEVEL_LABEL: Record<string, string> = {
+  high: "Cao",
+  medium: "Trung bình",
+  low: "Thấp",
+  info: "Tham khảo",
+};
+
+export const STATE_KIND_LABEL: Record<string, string> = {
+  redux_slice: "Redux slice",
+  zustand_store: "Zustand store",
+  react_context: "React context",
+  query_key: "Query key",
+};
+
+export const TEST_KIND_LABEL: Record<string, string> = {
+  unit: "unit",
+  component: "component",
+  integration: "integration",
+  e2e: "e2e",
+  api: "API",
+};

@@ -13,5 +13,6 @@
 | [009](ADR-009-concurrent-analyses.md)         | Nhiều người cùng lúc: concurrency 2, gộp yêu cầu trùng, hàng đợi có giới hạn                  | Accepted   |
 | [010](ADR-010-dashboard.md)                   | Dashboard: token chỉ ở server, snippet/diff giới hạn theo kết quả, fingerprint không gồm path | Accepted   |
 | [011](ADR-011-member-precision.md)            | Cấp member: text chuẩn hóa, shape chỉ gồm tên member, cạnh tới member, gọi qua interface      | Accepted   |
+| [012](ADR-012-state-and-risk.md)              | State dùng chung qua khóa (Redux, Context, TanStack Query), Risk Engine theo luật             | Accepted   |
 
 Mẫu: Context → Options → Decision → Consequences. Đổi quyết định = ADR mới "Supersedes ADR-xxx", không sửa ADR cũ.

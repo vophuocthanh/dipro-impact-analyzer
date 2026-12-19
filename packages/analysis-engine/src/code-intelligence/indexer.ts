@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import { matchesAny } from "../project/config.ts";
+import { detectState } from "./state.ts";
 import {
   Node,
   Project,
@@ -23,11 +24,12 @@ import type {
   DependencyEdge,
   DependencyKind,
   MiddlewareInfo,
+  StateStore,
   SymbolKind,
 } from "@dipro/domain";
 
 /** Bump whenever extraction output changes: invalidates cached indexes. */
-export const ANALYZER_VERSION = "0.4.5";
+export const ANALYZER_VERSION = "0.5.1";
 export const IGNORED_DIRS = ["node_modules", "dist", "build", ".next", "out", "coverage", ".turbo", ".vercel"];
 const SOURCE_GLOB = "**/*.{ts,tsx,js,jsx,mts,cts,mjs,cjs}";
 const GENERATED = /(\.min\.(js|mjs|cjs)$|\.generated\.|\.gen\.(ts|js)$|(^|\/)__generated__\/|(^|\/)generated\/)/;
@@ -44,6 +46,8 @@ export interface CodeIndex {
   aliases: { prefix: string; targets: string[] }[];
   /** HTTP requests found in analyzable files (handlers are matched later, in the pipeline). */
   apiCalls: ApiCall[];
+  /** M04.6 shared state and its readers / writers. */
+  state: StateStore[];
 }
 
 export interface IndexOptions {
@@ -480,6 +484,7 @@ export function buildIndex(root: string, opts: IndexOptions = {}): CodeIndex {
     renders: 4,
     uses_hook: 4,
     http: 4,
+    state: 2,
   };
   const edges = new Map<string, DependencyEdge>();
   const addEdge = (e: DependencyEdge) => {
@@ -645,6 +650,30 @@ export function buildIndex(root: string, opts: IndexOptions = {}): CodeIndex {
     });
   }
 
+  let state: StateStore[] = [];
+  try {
+    const found = detectState(files, {
+      file: rel,
+      ownerOf,
+      declOf: (id) => {
+        if (!Node.isIdentifier(id)) return undefined;
+        const t = resolveIdentifier(id, inProject, rel);
+        return t?.decl;
+      },
+      libraryOf: (id) =>
+        id
+          .getSymbol()
+          ?.getDeclarations()[0]
+          ?.getFirstAncestorByKind(SyntaxKind.ImportDeclaration)
+          ?.getModuleSpecifierValue(),
+    });
+    state = found.stores;
+    for (const e of found.edges) addEdge(e);
+  } catch (e) {
+    if (isCancellation(e)) throw e;
+    limits.push({ kind: "parse-error", filePath: ".", detail: `state detection: ${String(e).split("\n")[0]}` });
+  }
+
   for (const s of traceHttpWrappers(sites, calls)) {
     const { url, baseDropped } = urlPattern(s.urlNode);
     apiCalls.push({
@@ -666,6 +695,7 @@ export function buildIndex(root: string, opts: IndexOptions = {}): CodeIndex {
     middleware: findMiddleware(files, rel),
     aliases,
     apiCalls,
+    state,
   };
 }
 

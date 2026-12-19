@@ -55,3 +55,7 @@ Một component hay route bị ảnh hưởng khi có một chuỗi sử dụng 
 pnpm --filter @dipro/benchmarks pilot pilot/corpus.local.json   # chỉ tạo bảng cho commit chưa có; PILOT_RERUN=1 để chạy lại, nhãn cũ được giữ
 pnpm --filter @dipro/benchmarks pilot:score                     # tính §5.3, ghi benchmarks/reports/gate-v1.md
 ```
+
+## Chạy lại sau Phase 5 (2026-12-19)
+
+Oracle và tool cùng mắc một lỗi: layout của route group bao cả các route nằm ngoài thư mục của nó. Đây đúng là loại "điểm mù chung" đã nêu ở trên. Sau khi sửa (cả hai bên xét theo thư mục), 78 mục cả hai từng đồng ý đã biến mất. Số liệu mới ở `benchmarks/reports/gate-v1.md`.

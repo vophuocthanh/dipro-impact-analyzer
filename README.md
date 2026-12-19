@@ -101,6 +101,18 @@ HTTP calls (`fetch`, axios / ky and their instances, and house wrappers such as 
 
 Confidence: `1.0` = TypeChecker-resolved; `0.8` = literal dynamic `import()`/`require()` (module known, used exports not); `0.7` = import of a name that no longer resolves (removed export). Non-literal dynamic imports, unresolved imports, files > 1 MB and generated files are listed under _Analysis limits_, never guessed.
 
+## State and risk (Phase 5)
+
+- **Shared state:** Redux Toolkit slices (read through `useSelector` / `RootState` selectors by store key), React context (provider → `useContext` readers), TanStack Query keys (`invalidateQueries` / `setQueryData` → `useQuery` readers, prefix-matched through key factories) and Zustand stores. Reported as _Affected state_; the links are `state` edges with confidence < 1 ([ADR-012](docs/adr/ADR-012-state-and-risk.md)).
+- **Risk:** 13 rules with ids (`auth-change`, `contract-change`, `removed-in-use`, `state-change`, `wide-reach`, `no-related-test`, …). Score = Σ weight × value, capped at 100: an internal review priority, **not a probability of a bug**. Every factor carries file:line evidence. Levels: ≥ 60 high, ≥ 35 medium, ≥ 15 low, else info. Top risks become _review hotspots_.
+- Tune weights per project (0 turns a rule off; unknown ids are rejected):
+
+```json
+{ "risk": { "weights": { "ui-change": 0, "auth-change": 40 } } }
+```
+
+- API: `GET /analyses/:id/risks`, `/state`; `/tests` now includes the project's test inventory by kind (unit, component, integration, e2e, api). Dashboard: _Rủi ro_ tab (Risk Center).
+
 ## Not yet built (per roadmap)
 
-State mapping (M04.6), risk engine, AI layer.
+AI layer (Phase 6), risk feedback, field-level state impact.

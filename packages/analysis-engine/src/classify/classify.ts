@@ -116,15 +116,26 @@ function add(out: Map<ChangeCategory, Classification>, c: Classification) {
   if (!prev || c.confidence > prev.confidence) out.set(c.category, c);
 }
 
+export const CACHE_WRITE_RULE = "state:cache-write";
+
 export interface ClassifyInput {
   symbol: ChangedSymbol;
   beforeText: string | null;
   afterText: string | null;
   apiCalls: ApiCall[];
   testDirs?: string[];
+  /** Query cache writes (`invalidateQueries`, `setQueryData`) inside this symbol. */
+  cacheWrites?: { line: number; endLine?: number }[];
 }
 
-export function classifySymbol({ symbol, beforeText, afterText, apiCalls, testDirs }: ClassifyInput): Classification[] {
+export function classifySymbol({
+  symbol,
+  beforeText,
+  afterText,
+  apiCalls,
+  testDirs,
+  cacheWrites,
+}: ClassifyInput): Classification[] {
   if (isTestFile(symbol.filePath, testDirs)) return [{ category: "test", confidence: 1, rule: "test:path" }];
   const slice = (text: string | null, r?: { startLine: number; endLine: number }) =>
     text && r ? text.split("\n").slice(r.startLine - 1, r.endLine) : [];
@@ -140,6 +151,11 @@ export function classifySymbol({ symbol, beforeText, afterText, apiCalls, testDi
   for (const call of apiCalls)
     if (call.symbolId === symbol.symbolId && lines.some((l) => l.n === call.line))
       add(out, { category: "api", confidence: 0.95, rule: "api:http-call", line: call.line });
+
+  // A changed line inside the call that invalidates or sets a cached query: readers of that key see the change.
+  for (const w of cacheWrites ?? [])
+    if (lines.some((l) => l.n >= w.line && l.n <= (w.endLine ?? w.line)))
+      add(out, { category: "state", confidence: 0.9, rule: CACHE_WRITE_RULE, line: w.line });
 
   for (const rule of RULES) {
     if (rule.kinds && !rule.kinds.includes(symbol.kind)) continue;

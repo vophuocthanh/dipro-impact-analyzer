@@ -74,9 +74,11 @@ export interface ChangedSymbol {
  * imports: module-level/side-effect or dynamic import · calls: call or `new` · renders: JSX tag
  * uses_hook: call to a hook · type_ref: type position only (no runtime dependency) · references: other value reads
  * implements: type position the consumer must conform to (`const x: T = {...}`, `satisfies T`, `implements T`, return type).
+ * state: reads shared state another symbol writes (Redux slice through its store key, React context through its
+ * provider, TanStack Query cache entry through its key). Matched by AST convention, not by types.
  */
 export type DependencyKind =
-  "imports" | "calls" | "renders" | "uses_hook" | "type_ref" | "implements" | "references" | "http";
+  "imports" | "calls" | "renders" | "uses_hook" | "type_ref" | "implements" | "references" | "http" | "state";
 
 /** url-match: HTTP call whose literal URL matches a route handler in the same repo (convention, not types). */
 export type ExtractionMethod =
@@ -86,7 +88,9 @@ export type ExtractionMethod =
   | "broken-import"
   | "url-match"
   /** `P.x` on a typed object, linked to the literal's member `x` by name. */
-  | "member-name";
+  | "member-name"
+  /** Shared state matched by store key, context identity or query key (see `state` edges). */
+  | "state-key";
 
 export interface SourceEvidence {
   filePath: string;
@@ -148,7 +152,50 @@ export interface ApiCall {
   handlerSymbolId?: string;
 }
 
-export type TestKind = "unit" | "integration" | "e2e";
+export type TestKind = "unit" | "component" | "integration" | "e2e" | "api";
+
+/** M09.1 every test file found in the project, by kind. Nothing is run. */
+export interface TestInventory {
+  files: number;
+  byKind: Partial<Record<TestKind, number>>;
+}
+
+/** M04.6 */
+export type StateKind = "redux_slice" | "zustand_store" | "react_context" | "query_key";
+
+export interface StateAccess {
+  symbolId: string;
+  filePath: string;
+  line: number;
+  /** Last line of the call, for writes that span lines (`invalidateQueries({ ... })`). */
+  endLine?: number;
+  /** Fields read (`state.user.name` → `name`) or the query key (`vocabulary/list/…`). Best effort. */
+  fields?: string[];
+}
+
+/** A piece of shared state and the code that reads and writes it. */
+export interface StateStore {
+  /** `redux:<slice symbol>`, `zustand:<store>`, `context:<context symbol>`, `query:<first key part>`. */
+  id: string;
+  kind: StateKind;
+  name: string;
+  /** Declaring symbol (slice, store hook, context). Query keys have none. */
+  symbolId?: string;
+  filePath: string;
+  line: number;
+  readers: StateAccess[];
+  /** Code that changes it: the slice / store itself, context providers, query invalidation and setQueryData. */
+  writers: StateAccess[];
+}
+
+/** M06.5 state touched by the change: its declaration or a writer changed. */
+export interface AffectedState {
+  store: Omit<StateStore, "readers" | "writers">;
+  /** Changed symbols among the declaration and the writers. */
+  changedBy: string[];
+  /** Readers inside the impact zone. */
+  readers: StateAccess[];
+}
 
 /** M04.7 a test file related to the change. */
 export interface RelatedTest {
@@ -209,11 +256,84 @@ export interface AnalysisResult {
   /** HTTP requests made by changed or affected symbols. */
   apiCalls: ApiCall[];
   relatedTests: RelatedTest[];
-  /** Changed (non-test) symbols that no related test reaches. */
+  /** Changed (non-test) symbols for which no related test was found. Not proof that none exists. */
   untestedSymbols: string[];
+  /** Absent in results saved before V2. */
+  testInventory?: TestInventory;
+  affectedState?: AffectedState[];
+  risks?: RiskFinding[];
+  hotspots?: ReviewHotspot[];
   limits: AnalysisLimit[];
   stats: AnalysisStats;
   createdAt: string;
+}
+
+/**
+ * M07.1 groups. Added to the spec's list: `shared_code` (many screens depend on the change) and `configuration`
+ * (dependency / build / env). Concurrency, performance and error handling have no deterministic rule yet.
+ */
+export type RiskCategory =
+  | "authentication"
+  | "security"
+  | "api_compatibility"
+  | "data_integrity"
+  | "state_management"
+  | "validation"
+  | "ui_behavior"
+  | "test_coverage"
+  | "shared_code"
+  | "configuration";
+
+/** M07.3 */
+export type RiskLevel = "high" | "medium" | "low" | "info";
+
+/** One rule that fired. `contribution = weight × value`; the score is their sum, capped at 100. */
+export interface RiskFactor {
+  rule: string;
+  category: RiskCategory;
+  weight: number;
+  /** 0..1, how strongly the rule's condition holds. */
+  value: number;
+  contribution: number;
+  reason: string;
+  /** Required: a factor without file:line evidence is not reported. */
+  evidence: SourceEvidence[];
+  confidence: number;
+}
+
+/**
+ * M07.2 risk of one change, from deterministic rules. The score is an internal priority, NOT a probability of a bug.
+ */
+export interface RiskFinding {
+  /** The changed symbol, or `file#*` for a change without symbols (package.json, config). */
+  symbolId: string;
+  filePath: string;
+  line: number;
+  category: RiskCategory;
+  level: RiskLevel;
+  score: number;
+  factors: RiskFactor[];
+  /** Path from the change to the furthest route it reaches, when any. */
+  dependencyPath?: string[];
+  /** Contribution-weighted confidence of the factors. */
+  confidence: number;
+  /** M07.4 what to check. */
+  suggestion: string;
+}
+
+/** M10.2 where a reviewer should look first. */
+export interface ReviewHotspot {
+  filePath: string;
+  line: number;
+  symbolId: string;
+  level: RiskLevel;
+  score: number;
+  reasons: string[];
+}
+
+/** `.dipro/config.json` `risk`: override rule weights (0 disables a rule). */
+export interface RiskConfig {
+  weights: Partial<Record<string, number>>;
 }
 
 /** M01.2 what the scanner found in a project. Facts only, read from package.json / lockfiles / folders. */
@@ -243,6 +363,7 @@ export interface DiproConfig {
   sourceDirs: string[];
   testDirs: string[];
   redactSource: boolean;
+  risk?: RiskConfig;
 }
 
 // --- Persistence records and progress events (shared by API, Web and storage) ---

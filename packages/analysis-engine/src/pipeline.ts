@@ -23,9 +23,10 @@ import { diffSymbols } from "./code-intelligence/symbol-diff.ts";
 import { detectRoutes } from "./code-intelligence/routes.ts";
 import { affectedRoutes, findCycles, traceImpact } from "./impact/traverse.ts";
 import { cacheKey, loadIndex, saveIndex } from "./cache/index-cache.ts";
-import { classifyFile, classifySymbol } from "./classify/classify.ts";
+import { CACHE_WRITE_RULE, classifyFile, classifySymbol } from "./classify/classify.ts";
 import { linkApiCalls } from "./impact/api.ts";
-import { relatedTests } from "./impact/tests.ts";
+import { relatedTests, testInventory } from "./impact/tests.ts";
+import { affectedStateOf, assessRisk } from "./risk/risk.ts";
 import { loadConfig, matchesAny } from "./project/config.ts";
 import { usedWorkspacePackages } from "./project/workspace.ts";
 
@@ -89,7 +90,10 @@ async function indexSnapshot(
   o: SnapshotOptions,
 ): Promise<{ index: CodeIndex; cacheHit: boolean }> {
   const { gitRoot, prefix, git } = repo;
-  const key = commit ? cacheKey(commit, prefix, o.maxFileBytes, JSON.stringify(o.config)) : null;
+  // Risk weights do not change the index: keep them out of the key so tuning them reuses the snapshot.
+  const key = commit
+    ? cacheKey(commit, prefix, o.maxFileBytes, JSON.stringify({ ...o.config, risk: undefined }))
+    : null;
   if (o.cacheDir && key && !o.rebuild) {
     const cached = await loadIndex(o.cacheDir, key);
     if (cached) return { index: cached, cacheHit: true };
@@ -234,6 +238,12 @@ export async function analyze(input: AnalyzeInput): Promise<AnalysisResult> {
   const headText = (path: string) =>
     headCommit ? git.show(headCommit, toGit(path)) : readFile(join(projectPath, path), "utf8").catch(() => null);
 
+  // Query cache writes per symbol (TanStack `invalidateQueries`, `setQueryData`), to see whether a change touches one.
+  const cacheWrites = new Map<string, { line: number; endLine?: number }[]>();
+  for (const s of index.state)
+    if (s.kind === "query_key")
+      for (const w of s.writers) cacheWrites.set(w.symbolId, [...(cacheWrites.get(w.symbolId) ?? []), w]);
+
   const changedSymbols = await stage("symbol_diff", async () => {
     const out: ChangedSymbol[] = [];
     const byFile = new Map<string, CodeSymbol[]>();
@@ -263,6 +273,7 @@ export async function analyze(input: AnalyzeInput): Promise<AnalysisResult> {
           afterText,
           apiCalls: index.apiCalls,
           testDirs: config.testDirs,
+          cacheWrites: cacheWrites.get(symbol.symbolId),
         });
         out.push(categories.length ? { ...symbol, categories } : symbol);
       }
@@ -274,7 +285,14 @@ export async function analyze(input: AnalyzeInput): Promise<AnalysisResult> {
   const { limits } = linked;
   const routes = detectRoutes(index.files);
   const api = linkApiCalls(index.apiCalls, routes, index.symbols);
-  const edges = [...linked.edges, ...api.edges];
+  // A query reader depends on a writer's cache write, not on the rest of the writer: keep the edge only when the
+  // change touches the write itself (a new mutation payload does not change which entries get invalidated).
+  const writesChanged = new Set(
+    changedSymbols.filter((c) => c.categories?.some((k) => k.rule === CACHE_WRITE_RULE)).map((c) => c.symbolId),
+  );
+  const edges = [...linked.edges, ...api.edges].filter(
+    (e) => e.kind !== "state" || !cacheWrites.has(e.to) || writesChanged.has(e.to),
+  );
 
   const { impactFindings, cycles } = await stage("impact", () => ({
     impactFindings: traceImpact(changedSymbols, edges, index.symbols, { maxDepth: input.maxDepth }),
@@ -282,10 +300,29 @@ export async function analyze(input: AnalyzeInput): Promise<AnalysisResult> {
   }));
   const zone = new Set([...changedSymbols.map((c) => c.symbolId), ...impactFindings.map((f) => f.affectedSymbolId)]);
   const tests = relatedTests(changedSymbols, impactFindings, index.files, config.testDirs);
+  const inventory = testInventory(index.files, config.testDirs);
+  const stateWriters = new Set(
+    changedSymbols.map((c) => c.symbolId).filter((id) => !cacheWrites.has(id) || writesChanged.has(id)),
+  );
+  const affectedState = affectedStateOf(index.state, stateWriters, zone);
 
   const touched = new Map<string, string>();
   for (const c of changedSymbols) if (!touched.has(c.filePath)) touched.set(c.filePath, c.symbolId);
   for (const f of impactFindings) if (!touched.has(f.affectedFile)) touched.set(f.affectedFile, f.affectedSymbolId);
+
+  const routesHit = affectedRoutes(routes, touched, index.middleware);
+  const { risks, hotspots } = assessRisk({
+    changedFiles,
+    changedSymbols,
+    impactFindings,
+    affectedRoutes: routesHit,
+    untestedSymbols: tests.untestedSymbols,
+    testFiles: inventory.files,
+    affectedState,
+    middleware: index.middleware,
+    testDirs: config.testDirs,
+    weights: config.risk?.weights,
+  });
 
   return {
     projectPath,
@@ -296,11 +333,15 @@ export async function analyze(input: AnalyzeInput): Promise<AnalysisResult> {
     changedFiles,
     changedSymbols,
     impactFindings,
-    affectedRoutes: affectedRoutes(routes, touched, index.middleware),
+    affectedRoutes: routesHit,
     cycles,
     apiCalls: api.calls.filter((c) => zone.has(c.symbolId)),
     relatedTests: tests.relatedTests,
     untestedSymbols: tests.untestedSymbols,
+    testInventory: inventory,
+    affectedState,
+    risks,
+    hotspots,
     limits,
     stats: {
       files: index.files.length,

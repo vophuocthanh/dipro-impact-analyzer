@@ -465,9 +465,9 @@ function routesTouched(routes: Route[], files: Set<string>): Set<string> {
   for (const r of routes) if (files.has(r.filePath)) out.add(`${r.path} ${r.filePath}`);
   for (const r of routes)
     if ((r.kind === "layout" || r.kind === "template") && files.has(r.filePath)) {
-      const p = r.path === "/" ? "" : r.path;
-      for (const c of routes)
-        if (p === "" || c.path === p || c.path.startsWith(p + "/")) out.add(`${c.path} ${c.filePath}`);
+      // By folder: route groups share the URL `/`, but a group's layout wraps only its own folder.
+      const dir = r.filePath.slice(0, r.filePath.lastIndexOf("/") + 1);
+      for (const c of routes) if (c.filePath.startsWith(dir)) out.add(`${c.path} ${c.filePath}`);
     }
   return out;
 }

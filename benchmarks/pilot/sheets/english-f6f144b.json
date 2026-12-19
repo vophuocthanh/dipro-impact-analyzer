@@ -5,9 +5,9 @@
   "files": 14,
   "labeler": "claude",
   "metrics": {
-    "coldMs": 5917,
-    "warmMs": 492,
-    "rssPeakMB": 3118,
+    "coldMs": 6106,
+    "warmMs": 536,
+    "rssPeakMB": 2793,
     "indexedFiles": 407,
     "changedFilesMissing": [],
     "changedFilesExtra": [],
@@ -478,27 +478,6 @@
       "truth": true
     },
     {
-      "key": "route:/ src/app/error.tsx",
-      "kind": "route",
-      "tool": true,
-      "oracle": true,
-      "truth": true
-    },
-    {
-      "key": "route:/ src/app/layout.tsx",
-      "kind": "route",
-      "tool": true,
-      "oracle": true,
-      "truth": true
-    },
-    {
-      "key": "route:/ src/app/not-found.tsx",
-      "kind": "route",
-      "tool": true,
-      "oracle": true,
-      "truth": true
-    },
-    {
       "key": "route:/admin src/app/(admin)/admin/layout.tsx",
       "kind": "route",
       "tool": true,
@@ -764,13 +743,6 @@
     },
     {
       "key": "route:/login src/app/(auth)/login/page.tsx",
-      "kind": "route",
-      "tool": true,
-      "oracle": true,
-      "truth": true
-    },
-    {
-      "key": "route:/onboarding src/app/(onboarding)/onboarding/page.tsx",
       "kind": "route",
       "tool": true,
       "oracle": true,

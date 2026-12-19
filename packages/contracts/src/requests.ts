@@ -5,6 +5,7 @@
 import { z } from "zod";
 import type {
   AffectedRoute,
+  AffectedState,
   AnalysisRecord,
   AnalysisResult,
   ApiCall,
@@ -15,6 +16,9 @@ import type {
   ImpactFindingView,
   ProjectRecord,
   RelatedTest,
+  ReviewHotspot,
+  RiskFinding,
+  TestInventory,
 } from "@dipro/domain";
 
 export const API_PREFIX = "/api/v1";
@@ -152,6 +156,17 @@ export interface ImpactsResponse {
 export interface TestsResponse {
   relatedTests: RelatedTest[];
   untestedSymbols: string[];
+  /** Null for runs saved before V2. */
+  testInventory: TestInventory | null;
+}
+export interface RisksResponse {
+  risks: RiskFinding[];
+  hotspots: ReviewHotspot[];
+  /** What the score means (and does not). Show it next to any score. */
+  scoreNote: string;
+}
+export interface StateResponse {
+  affectedState: AffectedState[];
 }
 export interface GraphResponse {
   commit: string;

@@ -41,6 +41,15 @@ export function toMarkdown(r: AnalysisResult): string {
     "",
   );
 
+  if (r.hotspots?.length) {
+    out.push(`## Review first`, "");
+    out.push("_Risk score: an internal review priority from fixed rules, not a probability of a bug._", "");
+    r.hotspots.forEach((h, i) =>
+      out.push(`${i + 1}. \`${h.filePath}:${h.line}\` **${h.level}** (${h.score}/100): ${h.reasons.join("; ")}`),
+    );
+    out.push("");
+  }
+
   out.push(`## 1. Changed files`, "");
   for (const f of r.changedFiles)
     out.push(
@@ -95,8 +104,39 @@ export function toMarkdown(r: AnalysisResult): string {
   for (const t of r.relatedTests)
     out.push(`- \`${t.filePath}\` (${t.kind}, via ${t.via}) covers ${t.covers.map(name).join(", ")}`);
   if (r.untestedSymbols.length)
-    out.push("", `Changed symbols without a related test: ${r.untestedSymbols.map(name).join(", ")}`);
+    out.push("", `No related test found for: ${r.untestedSymbols.map(name).join(", ")} (not proof that none exists)`);
+  if (r.testInventory)
+    out.push(
+      "",
+      `Test files in the project: ${r.testInventory.files} (${Object.entries(r.testInventory.byKind)
+        .map(([k, n]) => `${n} ${k}`)
+        .join(", ")})`,
+    );
   out.push("");
+
+  if (r.affectedState?.length) {
+    out.push(`## Affected state`, "");
+    for (const st of r.affectedState)
+      out.push(
+        `- **${st.store.name}** (${st.store.kind.replace("_", " ")}) written by ${st.changedBy.map(name).join(", ")}` +
+          (st.readers.length
+            ? `; read by ${st.readers.map((x) => `${name(x.symbolId)} at ${x.filePath}:${x.line}`).join(", ")}`
+            : ""),
+      );
+    out.push("");
+  }
+
+  if (r.risks?.length) {
+    out.push(`## Risks`, "");
+    for (const k of r.risks.filter((x) => x.level !== "info")) {
+      out.push(`### ${name(k.symbolId)}: ${k.level}, ${k.category.replace("_", " ")} (${k.score}/100)`, "");
+      for (const f of k.factors)
+        out.push(
+          `- +${f.contribution} \`${f.rule}\`: ${f.reason} (${f.evidence.map((e) => `${e.filePath}:${e.line}`).join(", ")})`,
+        );
+      out.push(`- Check: ${k.suggestion}`, "");
+    }
+  }
 
   out.push(`## 8. Impact paths (evidence)`, "");
   if (!findings.length) out.push("_No consumers found._");

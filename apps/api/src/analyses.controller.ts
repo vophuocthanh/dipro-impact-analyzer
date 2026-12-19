@@ -80,6 +80,16 @@ export class AnalysesController {
     return this.svc.getTests(id);
   }
 
+  @Get(":id/risks")
+  risks(@Param("id") id: string) {
+    return this.svc.getRisks(id);
+  }
+
+  @Get(":id/state")
+  state(@Param("id") id: string) {
+    return this.svc.getState(id);
+  }
+
   /** Server-Sent Events: the current status first, then stage/status events until the run ends. */
   @Get(":id/events")
   async stream(@Param("id") id: string, @Res() reply: FastifyReply) {

@@ -5,13 +5,13 @@
   "files": 13,
   "labeler": "claude",
   "metrics": {
-    "coldMs": 3430,
-    "warmMs": 308,
-    "rssPeakMB": 3148,
+    "coldMs": 3136,
+    "warmMs": 294,
+    "rssPeakMB": 2454,
     "indexedFiles": 46,
     "changedFilesMissing": [],
     "changedFilesExtra": [],
-    "findings": 12,
+    "findings": 14,
     "findingsWithoutEvidence": 0,
     "unsupportedConstructs": 0,
     "unsupportedNotInLimits": []
