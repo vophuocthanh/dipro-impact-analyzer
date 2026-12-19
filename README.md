@@ -3,7 +3,7 @@
 [![CI](https://github.com/vophuocthanh/dipro-impact-analyzer/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/vophuocthanh/dipro-impact-analyzer/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-Công cụ nội bộ của DIPRO: phân tích **một thay đổi code ảnh hưởng tới đâu** trong dự án TypeScript/JavaScript (React / Next.js), dựa trên bằng chứng.
+Phân tích **một thay đổi code ảnh hưởng tới đâu** trong dự án TypeScript/JavaScript (React / Next.js), dựa trên bằng chứng.
 
 Git diff → thay đổi ở cấp symbol → đồ thị phụ thuộc (TypeChecker) → duyệt ngược → component, hook, route, state và test bị ảnh hưởng. Mỗi kết quả đều có đường phụ thuộc, dòng code chứng minh từng bước và độ tin cậy. Chỗ nào công cụ không chứng minh được thì ghi vào _Giới hạn phân tích_, không đoán.
 
@@ -119,7 +119,7 @@ File `.dipro/config.json` (không bắt buộc) đặt trong dự án được p
 ## Rủi ro, state và test
 
 - **State dùng chung:** Redux Toolkit slice (theo khóa trong store), React Context (provider → nơi gọi `useContext`), khóa TanStack Query (`invalidateQueries` / `setQueryData` → nơi gọi `useQuery`, khớp theo tiền tố qua key factory) và store Zustand. Hiển thị ở mục _State bị ảnh hưởng_, qua cạnh `state` có độ tin cậy < 1 ([ADR-012](docs/adr/ADR-012-state-and-risk.md)).
-- **Rủi ro:** 13 luật có ID (`auth-change`, `contract-change`, `removed-in-use`, `state-change`, `wide-reach`, `no-related-test`, …). Điểm = Σ trọng số × mức khớp, tối đa 100: đây là **độ ưu tiên review nội bộ, không phải xác suất có bug**. Mỗi yếu tố đều có bằng chứng `file:line`. Mức: ≥ 60 cao, ≥ 35 trung bình, ≥ 15 thấp, còn lại là info. Các risk cao nhất được hiện thành _điểm cần review trước_.
+- **Rủi ro:** 13 luật có ID (`auth-change`, `contract-change`, `removed-in-use`, `state-change`, `wide-reach`, `no-related-test`, …). Điểm = Σ trọng số × mức khớp, tối đa 100: đây là **độ ưu tiên review, không phải xác suất có bug**. Mỗi yếu tố đều có bằng chứng `file:line`. Mức: ≥ 60 cao, ≥ 35 trung bình, ≥ 15 thấp, còn lại là info. Các risk cao nhất được hiện thành _điểm cần review trước_.
 - **Test:** test liên quan là test mà phép duyệt đi tới, nếu không có thì là test đặt tên theo file thay đổi. Danh sách test của dự án được nhóm theo loại (unit, component, integration, e2e, api). "Chưa thấy test liên quan" không có nghĩa là chắc chắn không có test.
 
 ## AI
