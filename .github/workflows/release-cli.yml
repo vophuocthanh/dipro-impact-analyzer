@@ -21,6 +21,8 @@ jobs:
       - name: Tag matches the package version
         run: test "cli-v$(node -p "require('./apps/cli/package.json').version")" = "$GITHUB_REF_NAME"
       - run: pnpm --filter @dipro/cli package
-      - run: gh release create "$GITHUB_REF_NAME" apps/cli/dist/dipro-impact-cli-*.tgz --title "CLI $GITHUB_REF_NAME" --generate-notes
+      # Same file under a fixed name, so releases/latest/download/dipro-impact-cli.tgz always installs the newest CLI.
+      - run: cp apps/cli/dist/dipro-impact-cli-*.tgz apps/cli/dist/dipro-impact-cli.tgz
+      - run: gh release create "$GITHUB_REF_NAME" apps/cli/dist/dipro-impact-cli*.tgz --title "CLI $GITHUB_REF_NAME" --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}

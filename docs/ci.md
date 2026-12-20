@@ -21,15 +21,18 @@ Yêu cầu:
 CLI là package npm `@dipro/impact-cli` (lệnh `dipro-impact`), phát hành dưới dạng file `.tgz` trên GitHub Releases của repo này. Không cần checkout repo hay cài pnpm.
 
 ```bash
-# Repo public: cài thẳng từ URL của release
-npm install -g https://github.com/vophuocthanh/dipro-impact-analyzer/releases/download/cli-v0.7.2/dipro-impact-cli-0.7.2.tgz
+# Luôn lấy bản mới nhất
+npm install -g https://github.com/vophuocthanh/dipro-impact-analyzer/releases/latest/download/dipro-impact-cli.tgz
 
-# Repo private: tải bằng gh (token chỉ cần quyền đọc repo này), rồi cài file
-gh release download cli-v0.7.2 -R vophuocthanh/dipro-impact-analyzer -p "*.tgz"
-npm install -g ./dipro-impact-cli-0.7.2.tgz
+# Ghim một phiên bản cụ thể
+npm install -g https://github.com/vophuocthanh/dipro-impact-analyzer/releases/download/cli-v0.7.3/dipro-impact-cli-0.7.3.tgz
+
+# Nếu repo này chuyển sang private: tải bằng gh (token chỉ cần quyền đọc repo này), rồi cài file
+gh release download -R vophuocthanh/dipro-impact-analyzer -p dipro-impact-cli.tgz
+npm install -g ./dipro-impact-cli.tgz
 ```
 
-Phát hành bản mới (người bảo trì): tăng `version` trong `apps/cli/package.json`, merge, rồi push tag `cli-v<version>`. Workflow `release-cli.yml` build và đính kèm file `.tgz`. Build thử trên máy: `pnpm --filter @dipro/cli package` (ra `apps/cli/dist/`).
+Phát hành bản mới (người bảo trì): tăng `version` trong `apps/cli/package.json`, merge, rồi push tag `cli-v<version>`. Workflow `release-cli.yml` build và đính kèm file `.tgz` dưới hai tên: có số phiên bản và tên cố định `dipro-impact-cli.tgz` (cho link "mới nhất"). Dự án dùng link mới nhất tự nhận bản mới ở lần chạy CI kế tiếp, kể cả khi bản đó có lỗi; cần ổn định thì ghim phiên bản. Build thử trên máy: `pnpm --filter @dipro/cli package` (ra `apps/cli/dist/`).
 
 ## GitHub Actions
 
@@ -53,12 +56,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install DIPRO Impact CLI
-        run: |
-          gh release download cli-v0.7.2 -R vophuocthanh/dipro-impact-analyzer -p "*.tgz" -D "$RUNNER_TEMP"
-          npm install -g "$RUNNER_TEMP"/dipro-impact-cli-*.tgz
-        env:
-          GH_TOKEN: ${{ secrets.DIPRO_REPO_TOKEN }} # đọc release của repo DIPRO; repo public thì cài thẳng từ URL
+      - run: npm install -g https://github.com/vophuocthanh/dipro-impact-analyzer/releases/latest/download/dipro-impact-cli.tgz
       - run: dipro-impact ci -o impact-report.md --comment
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

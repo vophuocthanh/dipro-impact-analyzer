@@ -64,7 +64,7 @@ Hạn chế hiện tại:
 Cần Node ≥ 22.18 và git.
 
 ```bash
-npm install -g https://github.com/vophuocthanh/dipro-impact-analyzer/releases/download/cli-v0.7.2/dipro-impact-cli-0.7.2.tgz
+npm install -g https://github.com/vophuocthanh/dipro-impact-analyzer/releases/latest/download/dipro-impact-cli.tgz
 
 dipro-impact analyze -p /path/to/project -b dev -H feature/update-auth   # so sánh 2 nhánh (từ điểm rẽ nhánh)
 dipro-impact analyze -p /path/to/project -b HEAD                          # thay đổi chưa commit so với HEAD
