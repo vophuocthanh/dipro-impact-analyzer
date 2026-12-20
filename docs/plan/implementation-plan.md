@@ -389,6 +389,8 @@ GitHub App (PR → phân tích tự động, comment báo cáo khi được bậ
 
 **Chạy thử CI thật (2026-12-19, repo english, PR định dạng lại code):** CI chạy đúng từ đầu đến cuối (job summary, comment trên PR). Phát hiện một lỗi báo thừa: định dạng lại code (tham số xuống dòng có dấu phẩy cuối, chuỗi `.then().catch()` xuống dòng) bị coi là đổi chữ ký và thân hàm → kéo theo 72 route. Đã sửa: chữ ký bỏ khoảng trắng quanh dấu ngoặc/phân cách, thân hàm so theo chuỗi token; thêm case 40; CLI 0.7.1. Kết quả trên commit thật của repo english không đổi (186/114/72).
 
+**Chạy lại pilot sau khi sửa (2026-12-19):** recall 100%, precision 99,9% (747 mục, 736 đúng, 1 báo thừa). 10 nhãn của `english@924c1e9` được sửa từ "bị ảnh hưởng" thành "không": phần web của commit chỉ định dạng lại code, JS biên dịch trước và sau giống hệt nhau. Khi rà lại, CLI 0.7.1 bị phát hiện **bỏ sót** thay đổi trong chữ JSX có `//`, khoảng trắng giữa các thẻ JSX và regex chứa `//`; pilot không bắt được lỗi này. Đã sửa bằng cách so theo cây cú pháp, thêm `formatting.test.ts`; CLI 0.7.2.
+
 #### Để sau: thêm repo bằng link GitHub, đăng nhập GitHub (ghi chú 2026-12-19, chưa làm)
 
 Hiện chỉ thêm được repo có sẵn trên máy (đường dẫn local). Thêm repo bằng link GitHub chỉ có ý nghĩa khi tool chạy trên **server dùng chung**; lúc mỗi dev tự chạy trên máy thì dev tự `git clone` là đủ. Gom vào P7.4–P7.6.

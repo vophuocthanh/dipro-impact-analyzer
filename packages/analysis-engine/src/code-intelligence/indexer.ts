@@ -29,7 +29,7 @@ import type {
 } from "@dipro/domain";
 
 /** Bump whenever extraction output changes: invalidates cached indexes. */
-export const ANALYZER_VERSION = "0.5.3";
+export const ANALYZER_VERSION = "0.5.4";
 export const IGNORED_DIRS = ["node_modules", "dist", "build", ".next", "out", "coverage", ".turbo", ".vercel"];
 const SOURCE_GLOB = "**/*.{ts,tsx,js,jsx,mts,cts,mjs,cjs}";
 const GENERATED = /(\.min\.(js|mjs|cjs)$|\.generated\.|\.gen\.(ts|js)$|(^|\/)__generated__\/|(^|\/)generated\/)/;
@@ -72,34 +72,56 @@ const printer = ts.createPrinter({ removeComments: true });
 const printed = (node: Node) =>
   printer.printNode(ts.EmitHint.Unspecified, node.compilerNode, node.getSourceFile().compilerNode);
 /** What is hashed: see `tokensOf`. */
-const canon = (node: Node) => tokensOf(printed(node));
+const canon = (node: Node) => tokensOf(node.compilerNode, node.getSourceFile().compilerNode);
 /** Readable one-line text for a declaration shown as a signature (types, interfaces, enums). */
 const display = (node: Node) => norm(sameQuotes(printed(node)).replace(/,(\s*[)\]}>])/g, "$1"));
-const tokenScanner = ts.createScanner(ts.ScriptTarget.Latest, true);
 const CLOSERS = new Set([")", "]", "}", ">"]);
 /**
- * The code as a token sequence: layout between tokens (the printer keeps a chain's line breaks) never counts,
- * string literals compare by value, and a trailing comma is dropped.
+ * The code as a token sequence read from the syntax tree, so JSX text, regexes and templates are never mistaken for
+ * comments or layout. Dropped: comments, whitespace between tokens, trailing commas, optional semicolons (each
+ * statement and member ends with one instead). Strings compare by value, JSX text by what React renders.
  */
-function tokensOf(text: string): string {
-  tokenScanner.setText(text);
-  const out: string[] = [];
-  const templates: number[] = []; // open-brace depth inside each `${` of an open template literal
+function tokensOf(root: ts.Node, sf: ts.SourceFile): string {
   const K = ts.SyntaxKind;
-  for (let t = tokenScanner.scan(); t !== K.EndOfFileToken; t = tokenScanner.scan()) {
-    if (t === K.TemplateHead) templates.push(0);
-    else if (t === K.OpenBraceToken && templates.length) templates[templates.length - 1]!++;
-    else if (t === K.CloseBraceToken && templates.length) {
-      if (templates.at(-1) === 0) {
-        t = tokenScanner.reScanTemplateToken(false);
-        if (t === K.TemplateTail) templates.pop();
-      } else templates[templates.length - 1]!--;
+  const out: string[] = [];
+  const visit = (n: ts.Node, parent?: ts.Node) => {
+    if (n.kind >= K.FirstJSDocNode && n.kind <= K.LastJSDocNode) return;
+    if (ts.isEmptyStatement(n) && parent?.kind === K.SyntaxList) return; // `;[1].map()` style, not a loop body
+    if (ts.isJsxExpression(n) && !n.expression) return; // `{/* comment */}`
+    if (ts.isJsxText(n)) {
+      const text = renderedJsxText(n.text);
+      if (text) out.push(JSON.stringify(text));
+      return;
     }
-    const tok = t === K.StringLiteral ? JSON.stringify(tokenScanner.getTokenValue()) : tokenScanner.getTokenText();
-    if (CLOSERS.has(tok) && out.at(-1) === ",") out.pop();
-    out.push(tok);
-  }
+    const member = ts.isTypeElement(n) || ts.isClassElement(n);
+    if (ts.isStringLiteral(n)) out.push(JSON.stringify(n.text));
+    else if (n.kind === K.SemicolonToken) {
+      if (parent && ts.isForStatement(parent)) out.push(";");
+    } else {
+      const children = n.getChildren(sf);
+      if (!children.length) {
+        const tok = n.getText(sf);
+        if (CLOSERS.has(tok) && out.at(-1) === ",") out.pop();
+        if (tok) out.push(tok);
+      }
+      for (const c of children) visit(c, n);
+    }
+    if (member && out.at(-1) === ",") out.pop(); // `{ a: string, b: string }` type members
+    if (ts.isStatement(n) || member) out.push(";");
+  };
+  visit(root);
   return out.join(" ");
+}
+/** JSX whitespace rule: line breaks and the indentation around them vanish, other spaces are rendered. */
+function renderedJsxText(text: string): string {
+  const lines = text.split(/\r?\n/);
+  return lines
+    .map((l, i) => {
+      const start = i ? l.trimStart() : l;
+      return i < lines.length - 1 ? start.trimEnd() : start;
+    })
+    .filter(Boolean)
+    .join(" ");
 }
 const scanner = ts.createScanner(ts.ScriptTarget.Latest, false);
 /** `'a'` and `"a"` are the same string: rewrite every string literal by its value. */
