@@ -5,38 +5,48 @@ import { usePathname } from "next/navigation";
 import { api } from "@/lib/api";
 
 export function ProjectNav() {
-  const pathname = usePathname();
+  const [, area, id = ""] = usePathname().split("/");
   const projects = useQuery({ queryKey: ["projects"], queryFn: api.projects });
+  // An analysis belongs to a project: keep that project marked while reading it.
+  const run = useQuery({ queryKey: ["analysis", id], queryFn: () => api.analysis(id), enabled: area === "analyses" });
+  const current = area === "projects" ? id : area === "analyses" ? run.data?.projectId : undefined;
   return (
-    <nav aria-label="Dự án" className="border-b border-rule bg-sheet px-4 py-5 md:border-r md:border-b-0">
-      <Link href="/" className="block text-[15px] font-semibold tracking-tight">
-        DIPRO Impact
+    <nav
+      aria-label="Dự án"
+      className="bg-ink px-4 py-3 text-paper [&_a:focus-visible]:outline-marker md:sticky md:top-0 md:h-dvh md:overflow-y-auto md:py-6"
+    >
+      <Link href="/" className="inline-block rounded text-base font-semibold tracking-tight">
+        <span className="bg-marker px-1 text-ink">DIPRO</span> Impact
       </Link>
-      <p className="mt-0.5 text-[13px] text-muted">Thay đổi này ảnh hưởng tới đâu</p>
-      <h2 className="mt-6 text-[13px] font-medium text-muted">Dự án</h2>
-      <ul className="mt-2 space-y-0.5">
-        {projects.data?.map((p) => {
-          const active = pathname === `/projects/${p.id}`;
-          return (
-            <li key={p.id}>
-              <Link
-                href={`/projects/${p.id}`}
-                aria-current={active ? "page" : undefined}
-                className={`block truncate rounded px-2 py-1.5 text-sm ${active ? "bg-paper font-medium" : "hover:bg-paper"}`}
-              >
-                {p.name}
-              </Link>
-            </li>
-          );
-        })}
-        {projects.isError && <li className="px-2 text-sm text-pencil">{projects.error.message}</li>}
-      </ul>
-      <Link
-        href="/"
-        className="mt-3 inline-block px-2 text-sm text-muted underline-offset-4 hover:text-ink hover:underline"
-      >
-        Thêm dự án
-      </Link>
+      <div className="mt-3 flex items-center gap-1 overflow-x-auto md:mt-8 md:block">
+        <h2 className="hidden px-2 text-[13px] text-paper/65 md:block">Dự án</h2>
+        <ul className="flex gap-1 md:mt-2 md:block md:space-y-0.5">
+          {projects.data?.map((p) => {
+            const active = current === p.id;
+            return (
+              <li key={p.id}>
+                <Link
+                  href={`/projects/${p.id}`}
+                  aria-current={active ? "page" : undefined}
+                  title={p.path}
+                  className={`block truncate rounded px-2 py-1.5 text-sm ${
+                    active ? "bg-paper/15 font-medium" : "text-paper/80 hover:bg-paper/10 hover:text-paper"
+                  }`}
+                >
+                  {p.name}
+                </Link>
+              </li>
+            );
+          })}
+          {projects.isError && <li className="px-2 text-sm text-marker">{projects.error.message}</li>}
+        </ul>
+        <Link
+          href="/#add"
+          className="block shrink-0 rounded px-2 py-1.5 text-sm text-paper/65 hover:bg-paper/10 hover:text-paper md:mt-2"
+        >
+          + Thêm dự án
+        </Link>
+      </div>
     </nav>
   );
 }

@@ -36,7 +36,7 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
       <h1 className="text-2xl font-semibold tracking-tight">{p?.name ?? "…"}</h1>
       <p className="mt-1 font-mono text-[13px] break-all text-muted">{p?.path}</p>
       {prof && (
-        <dl className="mt-5 grid grid-cols-2 gap-x-8 gap-y-3 text-sm sm:grid-cols-4">
+        <dl className="mt-3 flex flex-wrap gap-x-8 gap-y-1 text-sm">
           <Fact term="Framework" value={prof.frameworks.map((f) => `${f.name} ${f.version}`).join(", ") || "—"} />
           <Fact term="Routing" value={ROUTER[prof.router] ?? prof.router} />
           <Fact term="Ngôn ngữ" value={prof.language === "typescript" ? "TypeScript" : "JavaScript"} />
@@ -44,7 +44,7 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
         </dl>
       )}
 
-      <div className="mt-8">
+      <div className="mt-6">
         <NewAnalysis projectId={id} />
       </div>
 
@@ -54,10 +54,7 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
             Lịch sử phân tích
           </h2>
           {picked.length === 2 ? (
-            <Link
-              href={`/projects/${id}/compare?a=${picked[0]}&b=${picked[1]}`}
-              className="rounded bg-ink px-3 py-1.5 text-sm text-sheet"
-            >
+            <Link href={`/projects/${id}/compare?a=${picked[0]}&b=${picked[1]}`} className="btn">
               So sánh 2 lần đã chọn
             </Link>
           ) : (
@@ -71,50 +68,49 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
           <p className="mt-2 text-sm text-muted">Chưa có lần phân tích nào. Bắt đầu ở form phía trên.</p>
         )}
         {!!runs.data?.length && (
-          <table className="mt-3 w-full text-left text-sm">
-            <thead className="border-b border-rule text-[13px] text-muted">
-              <tr>
-                <th className="w-8 py-2">
-                  <span className="sr-only">Chọn để so sánh</span>
-                </th>
-                <th className="py-2 font-medium">So sánh</th>
-                <th className="py-2 font-medium">Trạng thái</th>
-                <th className="hidden py-2 font-medium sm:table-cell">Commit</th>
-                <th className="py-2 text-right font-medium">Lúc</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-rule">
-              {runs.data.map((r) => (
-                <tr key={r.id} className="hover:bg-sheet">
-                  <td className="py-2.5">
-                    {r.status === "completed" && (
-                      <input
-                        type="checkbox"
-                        checked={picked.includes(r.id)}
-                        onChange={() => toggle(r.id)}
-                        aria-label={`Chọn ${r.baseRef} ← ${r.headRef} để so sánh`}
-                      />
-                    )}
-                  </td>
-                  <td className="py-2.5">
-                    <Link
-                      href={`/analyses/${r.id}`}
-                      className="font-mono text-[13px] underline-offset-4 hover:underline"
-                    >
-                      {r.baseRef} ← {r.headRef === "WORKING_TREE" ? "chưa commit" : r.headRef}
-                    </Link>
-                  </td>
-                  <td className="py-2.5">
-                    <StatusText status={r.status} />
-                  </td>
-                  <td className="hidden py-2.5 font-mono text-[13px] text-muted sm:table-cell">
-                    {short(r.baseCommit)} ← {short(r.headCommit)}
-                  </td>
-                  <td className="py-2.5 text-right text-muted">{when(r.createdAt)}</td>
+          <div className="panel mt-3 overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-rule text-[13px] text-muted">
+                <tr>
+                  <th className="w-10 py-2 pl-4">
+                    <span className="sr-only">Chọn để so sánh</span>
+                  </th>
+                  <th className="py-2 font-medium">So sánh</th>
+                  <th className="py-2 font-medium">Trạng thái</th>
+                  <th className="hidden py-2 font-medium sm:table-cell">Commit</th>
+                  <th className="py-2 pr-4 text-right font-medium">Lúc</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-rule">
+                {runs.data.map((r) => (
+                  <tr key={r.id} className="hover:bg-paper">
+                    <td className="py-2.5 pl-4">
+                      {r.status === "completed" && (
+                        <input
+                          type="checkbox"
+                          checked={picked.includes(r.id)}
+                          onChange={() => toggle(r.id)}
+                          aria-label={`Chọn ${r.baseRef} ← ${r.headRef} để so sánh`}
+                        />
+                      )}
+                    </td>
+                    <td className="py-2.5">
+                      <Link href={`/analyses/${r.id}`} className="link font-mono text-[13px] break-all">
+                        {r.baseRef} ← {r.headRef === "WORKING_TREE" ? "chưa commit" : r.headRef}
+                      </Link>
+                    </td>
+                    <td className="py-2.5">
+                      <StatusText status={r.status} />
+                    </td>
+                    <td className="hidden py-2.5 font-mono text-[13px] text-muted sm:table-cell">
+                      {short(r.baseCommit)} ← {short(r.headCommit)}
+                    </td>
+                    <td className="py-2.5 pr-4 text-right whitespace-nowrap text-muted">{when(r.createdAt)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
 
@@ -125,9 +121,9 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
 
 function Fact({ term, value }: { term: string; value: string }) {
   return (
-    <div>
-      <dt className="text-[13px] text-muted">{term}</dt>
-      <dd className="mt-0.5 font-medium">{value}</dd>
+    <div className="flex gap-2">
+      <dt className="text-muted">{term}</dt>
+      <dd className="font-medium">{value}</dd>
     </div>
   );
 }

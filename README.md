@@ -3,19 +3,60 @@
 [![CI](https://github.com/vophuocthanh/dipro-impact-analyzer/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/vophuocthanh/dipro-impact-analyzer/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-Phân tích **một thay đổi code ảnh hưởng tới đâu** trong dự án TypeScript/JavaScript (React / Next.js), dựa trên bằng chứng.
+**Mở PR là biết ngay cần test lại trang nào và review chỗ nào trước, kèm dòng code chứng minh.**
 
-Git diff → thay đổi ở cấp symbol → đồ thị phụ thuộc (TypeChecker) → duyệt ngược → component, hook, route, state và test bị ảnh hưởng. Mỗi kết quả đều có đường phụ thuộc, dòng code chứng minh từng bước và độ tin cậy. Chỗ nào công cụ không chứng minh được thì ghi vào _Giới hạn phân tích_, không đoán.
+Dành cho dự án TypeScript/JavaScript, mạnh nhất với React và Next.js.
 
-- **CLI:** so sánh hai nhánh hoặc thay đổi chưa commit; xuất báo cáo Markdown hoặc JSON.
-- **CI:** phân tích mọi pull request / merge request trên GitHub Actions hoặc GitLab CI; comment lên PR và chặn merge khi được bật.
-- **Dashboard + API:** dự án, tiến độ phân tích trực tiếp, xem ảnh hưởng, đồ thị phụ thuộc, diff, Risk Center, so sánh các lần phân tích và xu hướng.
-- **Rủi ro:** điểm ưu tiên review theo luật, có bằng chứng (không phải xác suất có bug).
-- **AI (tùy chọn, tắt mặc định):** tóm tắt thay đổi, kế hoạch test hồi quy, checklist review; mọi nhận định phải trích bằng chứng từ kết quả phân tích.
+![Phân tích một nhánh trong dashboard: từ 2 symbol đã đổi lan tới 8 route, mở chuỗi phụ thuộc và dòng code chứng minh](docs/images/demo.gif)
+
+<sub>Dự án mẫu: sửa 3 dòng trong 2 file, và 8 route bị ảnh hưởng.</sub>
+
+## Vì sao nên dùng
+
+- **Kết luận nào cũng có bằng chứng.** Mỗi trang bị ảnh hưởng đi kèm đường phụ thuộc và `file:line` ở từng bước. Chỗ không chứng minh được thì ghi rõ là không biết, không đoán.
+- **Chính xác tới từng hàm.** Sửa một hàm thì chỉ những nơi dùng hàm đó bị tính, không phải cả file hay cả package. Đổi format hay comment không tính là thay đổi.
+- **Code ở lại máy bạn.** Chạy trên máy hoặc trong CI của bạn, chỉ đọc repo. AI là tùy chọn và tắt mặc định.
+
+Trong pilot trên 36 commit thật của 3 dự án, công cụ đạt **recall 100%, precision 99,9%**. Nhãn đối chiếu chưa được dev xác nhận; cách đo và giới hạn ở [gate-v1.md](docs/plan/gate-v1.md).
+
+## Thử ngay
+
+Cần Node ≥ 22.18 và git. Trong thư mục dự án của bạn:
+
+```bash
+npm install -g https://github.com/vophuocthanh/dipro-impact-analyzer/releases/latest/download/dipro-impact-cli.tgz
+dipro-impact analyze -p . -b main -H feature/cua-ban
+```
+
+Hoặc để nó tự comment vào mọi PR: thêm [workflow GitHub Actions hoặc GitLab CI](docs/ci.md). Comment trông như sau (rút gọn từ kết quả thật trên dự án mẫu):
+
+> **Impact analysis**
+>
+> 2 files and 2 symbols changed, 15 symbols and 8 routes affected.
+>
+> | Level       | Where                                  | Why                                                                                                      |
+> | ----------- | -------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+> | Medium (50) | `src/lib/pricing.ts:11` calculateTotal | Signature or export changed; 4 direct caller(s) must still match; Reaches 8 route(s) and 10 component(s) |
+>
+> **Affected routes:** `/account/orders`, `/admin/orders`, `/api/orders`, `/cart`, `/checkout`, …
+
+## Xem trong dashboard
+
+**Vì sao trang này bị ảnh hưởng?** Đi từ hàm đã sửa tới trang, mở từng bước để xem dòng code.
+
+![Chuỗi phụ thuộc calculateTotal, useCart, CartSummary, CheckoutPage với dòng code làm bằng chứng](docs/images/impacts.png)
+
+**Nên review chỗ nào trước?** Điểm ưu tiên cộng từ các luật cố định, mỗi luật đều chỉ ra nơi nó áp dụng. Đây không phải xác suất có bug.
+
+![Rủi ro của calculateTotal: 50 trên 100, gồm hai luật và các dòng code liên quan](docs/images/risks.png)
+
+**Thay đổi nằm ở đâu trong hệ thống?** Màu vàng là chỗ đã sửa, viền đỏ là chỗ bị ảnh hưởng.
+
+![Đồ thị phụ thuộc quanh calculateTotal](docs/images/graph.png)
+
+Dashboard còn có diff, so sánh hai lần phân tích, xu hướng qua nhiều lần, và kế hoạch test do AI gợi ý (khi bật). Cách chạy: [Dashboard và API](#dashboard-và-api).
 
 ## Khác gì cách làm thông thường
-
-**Mở PR là biết ngay cần test lại trang nào và review chỗ nào trước; mỗi kết luận đều chỉ ra dòng code chứng minh.**
 
 | Cách thường làm                                       | Hạn chế                                                                | DIPRO Impact Analyzer                                                                                             |
 | ----------------------------------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
@@ -45,6 +86,9 @@ Hạn chế hiện tại:
 
 ## Mục lục
 
+- [Vì sao nên dùng](#vì-sao-nên-dùng)
+- [Thử ngay](#thử-ngay)
+- [Xem trong dashboard](#xem-trong-dashboard)
 - [Khác gì cách làm thông thường](#khác-gì-cách-làm-thông-thường)
 - [Cài CLI](#cài-cli)
 - [Chạy từ source](#chạy-từ-source)

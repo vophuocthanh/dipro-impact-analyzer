@@ -36,11 +36,7 @@ export function InsightsView({ id }: { id: string }) {
         </p>
         {enabled ? (
           <>
-            <button
-              onClick={() => gen.mutate()}
-              disabled={gen.isPending}
-              className="rounded bg-ink px-4 py-2 text-sm text-sheet disabled:opacity-60"
-            >
+            <button onClick={() => gen.mutate()} disabled={gen.isPending} className="btn">
               {gen.isPending ? "Đang tạo, có thể mất một phút…" : `Tạo nhận định (${model})`}
             </button>
             {gen.isError && (
@@ -236,7 +232,7 @@ function Evidence({ analysisId, ids, ev }: { analysisId: string; ids: string[]; 
           key={e.id}
           onClick={() => setOpen(open?.id === e.id ? null : e)}
           aria-expanded={open?.id === e.id}
-          className="mr-3 font-mono text-[12px] text-muted underline decoration-rule underline-offset-4 hover:text-ink"
+          className="mr-3 text-left font-mono text-[12px] break-all text-muted underline decoration-rule underline-offset-4 hover:text-ink"
         >
           {e.filePath}:{e.startLine}
         </button>

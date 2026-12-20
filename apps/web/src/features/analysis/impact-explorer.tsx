@@ -5,11 +5,13 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { api } from "@/lib/api";
 import { percent, splitSymbol } from "@/lib/format";
+import { Capped, Segmented } from "@/lib/ui";
 import { Feedback } from "./feedback";
 import { ImpactChain, kindLabel } from "./impact-chain";
 import { useAnalysis, useResult } from "./use-analysis";
 
 type Scope = "all" | "direct" | "indirect";
+const ROUTES_SHOWN = 5;
 
 /** Groups in reading order: routes first, then what renders them, then the rest. */
 const GROUPS: { title: string; test: (f: ImpactFindingView, routes: Set<string>) => boolean }[] = [
@@ -30,7 +32,11 @@ export function ImpactExplorer({ id }: { id: string }) {
 
   const routeVia = useMemo(() => {
     const m = new Map<string, string[]>();
-    for (const r of impacts.data?.affectedRoutes ?? []) m.set(r.viaSymbolId, [...(m.get(r.viaSymbolId) ?? []), r.path]);
+    for (const r of impacts.data?.affectedRoutes ?? []) {
+      // A layout and its error page share one path.
+      const paths = m.get(r.viaSymbolId) ?? [];
+      if (!paths.includes(r.path)) m.set(r.viaSymbolId, [...paths, r.path]);
+    }
     return m;
   }, [impacts.data]);
 
@@ -56,29 +62,16 @@ export function ImpactExplorer({ id }: { id: string }) {
   return (
     <div>
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div
-          role="radiogroup"
-          aria-label="Phạm vi"
-          className="flex rounded-md border border-rule bg-sheet p-0.5 text-sm"
-        >
-          {(
-            [
-              ["all", `Tất cả (${counts.all})`],
-              ["direct", `Trực tiếp (${counts.direct})`],
-              ["indirect", `Gián tiếp (${counts.all - counts.direct})`],
-            ] as const
-          ).map(([v, label]) => (
-            <button
-              key={v}
-              role="radio"
-              aria-checked={scope === v}
-              onClick={() => setScope(v)}
-              className={`rounded px-3 py-1.5 ${scope === v ? "bg-ink text-paper" : "text-muted hover:text-ink"}`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          label="Phạm vi"
+          value={scope}
+          onChange={setScope}
+          options={[
+            ["all", "Tất cả", counts.all],
+            ["direct", "Trực tiếp", counts.direct],
+            ["indirect", "Gián tiếp", counts.all - counts.direct],
+          ]}
+        />
         <label className="w-full sm:w-72">
           <span className="sr-only">Lọc theo tên symbol hoặc file</span>
           <input
@@ -89,6 +82,7 @@ export function ImpactExplorer({ id }: { id: string }) {
           />
         </label>
       </div>
+      <p className="mt-3 text-[13px] text-muted">Bấm vào một dòng để xem đường phụ thuộc và dòng code chứng minh.</p>
       {impacts.data.total > all.length && (
         <p className="mt-3 text-sm text-muted">
           Đang hiện {all.length} trên {impacts.data.total} chỗ bị ảnh hưởng.
@@ -111,53 +105,79 @@ export function ImpactExplorer({ id }: { id: string }) {
       )}
 
       {groups.map((g) => (
-        <section key={g.title} aria-label={g.title} className="mt-8">
+        <section key={g.title} aria-label={g.title} className="mt-7">
           <h2 className="text-base font-semibold">
             {g.title} <span className="font-normal text-muted">{g.items.length}</span>
           </h2>
-          <ul className="mt-2 divide-y divide-rule border-y border-rule">
-            {g.items.map((f) => {
-              const key = f.fingerprint + f.dependencyPath.length;
-              const isOpen = open === key;
-              const { name, file } = splitSymbol(f.affectedSymbolId);
-              const via = routeVia.get(f.affectedSymbolId);
-              return (
-                <li key={key} className={isOpen ? "bg-sheet" : undefined}>
-                  <button
-                    type="button"
-                    aria-expanded={isOpen}
-                    onClick={() => setOpen(isOpen ? null : key)}
-                    className="grid w-full gap-x-4 gap-y-1 px-2 py-2.5 text-left hover:bg-sheet sm:grid-cols-[minmax(0,1fr)_auto] sm:items-baseline"
-                  >
-                    <span className="min-w-0">
-                      <span className="mark-affected font-mono text-[13px] font-medium">{name}</span>
-                      <span className="ml-2 text-[13px] text-muted">{kindLabel(f.affectedKind)}</span>
-                      {via && <span className="ml-2 font-mono text-[13px] break-all">{via.join(", ")}</span>}
-                      <span className="mt-0.5 block truncate font-mono text-[12px] text-muted">{file}</span>
-                    </span>
-                    <span className="flex items-center gap-3 text-[13px] whitespace-nowrap text-muted">
-                      {f.feedback && <span className="text-ink">{FEEDBACK_SHORT[f.feedback]}</span>}
-                      <span>{f.impactType === "direct" ? "trực tiếp" : `cách ${f.depth} bước`}</span>
-                      <span title="Độ tin cậy của đường phụ thuộc, không phải mức độ nghiêm trọng">
-                        {percent(f.confidence)}
-                      </span>
-                    </span>
-                  </button>
-                  {isOpen && (
-                    <div className="space-y-4 px-2 pt-1 pb-4">
-                      <ImpactChain f={f} analysisId={id} />
-                      <Feedback
-                        projectId={run.data.projectId}
-                        analysisId={id}
-                        fingerprint={f.fingerprint}
-                        value={f.feedback}
-                      />
-                    </div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+          <Capped items={g.items} limit={needle ? Infinity : 15}>
+            {(items) => (
+              <ul className="panel mt-2 divide-y divide-rule overflow-hidden">
+                {items.map((f) => {
+                  const key = f.fingerprint + f.dependencyPath.length;
+                  const isOpen = open === key;
+                  const { name, file } = splitSymbol(f.affectedSymbolId);
+                  const via = routeVia.get(f.affectedSymbolId);
+                  return (
+                    <li key={key}>
+                      <button
+                        type="button"
+                        aria-expanded={isOpen}
+                        onClick={() => setOpen(isOpen ? null : key)}
+                        className="flex w-full items-baseline gap-3 px-4 py-2 text-left -outline-offset-2 hover:bg-paper"
+                      >
+                        <span aria-hidden className={`text-muted transition-transform ${isOpen ? "rotate-90" : ""}`}>
+                          ›
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="flex flex-wrap items-baseline gap-x-2">
+                            <span className="font-mono text-[13px] font-medium break-all">{name}</span>
+                            <span className="text-[12.5px] text-muted">{kindLabel(f.affectedKind)}</span>
+                            <span className="truncate font-mono text-[12px] text-muted">{file}</span>
+                          </span>
+                          {via && (
+                            <span className="block font-mono text-[12.5px] break-all">
+                              {via.slice(0, ROUTES_SHOWN).join(", ")}
+                              {via.length > ROUTES_SHOWN && (
+                                <span className="font-sans text-muted"> và {via.length - ROUTES_SHOWN} route khác</span>
+                              )}
+                            </span>
+                          )}
+                        </span>
+                        <span className="flex items-baseline gap-3 text-[12.5px] whitespace-nowrap text-muted">
+                          {f.feedback && <span className="text-ink">{FEEDBACK_SHORT[f.feedback]}</span>}
+                          {f.confidence < 1 && (
+                            <span title="Độ tin cậy của đường phụ thuộc, không phải mức độ nghiêm trọng">
+                              tin cậy {percent(f.confidence)}
+                            </span>
+                          )}
+                          <span>{f.impactType === "direct" ? "trực tiếp" : `cách ${f.depth} bước`}</span>
+                        </span>
+                      </button>
+                      {isOpen && (
+                        <div className="space-y-4 border-t border-rule px-4 py-4 sm:pl-10">
+                          <ImpactChain f={f} analysisId={id} />
+                          <div className="flex flex-wrap items-center justify-between gap-3">
+                            <Feedback
+                              projectId={run.data.projectId}
+                              analysisId={id}
+                              fingerprint={f.fingerprint}
+                              value={f.feedback}
+                            />
+                            <Link
+                              href={`/analyses/${id}/graph?center=${encodeURIComponent(f.affectedSymbolId)}`}
+                              className="link text-[13px]"
+                            >
+                              Xem trong đồ thị
+                            </Link>
+                          </div>
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Capped>
         </section>
       ))}
     </div>

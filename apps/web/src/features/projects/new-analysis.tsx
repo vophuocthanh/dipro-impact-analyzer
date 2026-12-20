@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api } from "@/lib/api";
+import { Segmented } from "@/lib/ui";
 
 type Mode = "branches" | "local";
 
@@ -39,19 +40,20 @@ export function NewAnalysis({ projectId }: { projectId: string }) {
         e.preventDefault();
         start.mutate();
       }}
-      className="rounded-lg border border-rule bg-sheet p-5"
+      className="panel p-5"
     >
-      <fieldset>
+      <fieldset className="min-w-0">
         <legend className="text-base font-semibold">Phân tích mới</legend>
-        <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-sm">
-          <label className="flex items-center gap-2">
-            <input type="radio" name="mode" checked={mode === "branches"} onChange={() => setMode("branches")} />
-            So sánh hai nhánh
-          </label>
-          <label className="flex items-center gap-2">
-            <input type="radio" name="mode" checked={mode === "local"} onChange={() => setMode("local")} />
-            Thay đổi chưa commit
-          </label>
+        <div className="mt-3">
+          <Segmented
+            label="So sánh cái gì"
+            value={mode}
+            onChange={setMode}
+            options={[
+              ["branches", "So sánh hai nhánh"],
+              ["local", "Thay đổi chưa commit"],
+            ]}
+          />
         </div>
       </fieldset>
 

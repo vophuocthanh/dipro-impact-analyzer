@@ -18,7 +18,7 @@ export function Trends({ projectId }: { projectId: string }) {
       {empty ? (
         <p className="mt-2 text-sm text-muted">Chưa có symbol nào xuất hiện ở hai lần phân tích trở lên.</p>
       ) : (
-        <div className="mt-3 grid gap-8 md:grid-cols-3">
+        <div className="mt-3 grid grid-cols-1 gap-8 md:grid-cols-3">
           <List
             title="Hay bị ảnh hưởng"
             hint="Bị kéo vào vùng ảnh hưởng bởi nhiều thay đổi khác nhau."

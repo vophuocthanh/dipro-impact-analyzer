@@ -52,6 +52,25 @@
     text-decoration-thickness: 1.5px;
     text-underline-offset: 4px;
   }
+  .panel {
+    @apply rounded-lg border border-rule bg-sheet;
+  }
+  .link {
+    @apply underline decoration-muted/40 underline-offset-4 hover:decoration-ink;
+  }
+  /* Code shows the characters that are in the file: no `===` or `=>` drawn as one glyph. */
+  code,
+  pre,
+  .font-mono {
+    font-variant-ligatures: none;
+  }
+  .diff {
+    --diff-font-family: var(--font-mono);
+    --diff-gutter-insert-background-color: #d5eadd;
+    --diff-code-insert-background-color: #ebf6ef;
+    --diff-gutter-delete-background-color: #f6d9d4;
+    --diff-code-delete-background-color: #fcf0ee;
+  }
   .btn {
     @apply inline-flex h-9 items-center gap-2 rounded-md border border-ink bg-ink px-3.5 text-sm font-medium text-paper hover:bg-ink/85 disabled:cursor-not-allowed disabled:opacity-40;
   }

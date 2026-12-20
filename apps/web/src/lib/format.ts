@@ -109,3 +109,53 @@ export const TEST_KIND_LABEL: Record<string, string> = {
   e2e: "e2e",
   api: "API",
 };
+
+/** What each risk category asks the reviewer to check (the engine's own text is English, for the CLI). */
+export const SUGGESTION_LABEL: Record<string, string> = {
+  authentication: "Thử đăng nhập, đăng xuất, làm mới token và mở trang cần đăng nhập khi phiên đã hết hạn.",
+  security: "Xem middleware giờ áp dụng cho route nào, rồi mở các trang được bảo vệ khi chưa đăng nhập.",
+  api_compatibility: "Đối chiếu từng nơi gọi với chữ ký hoặc response mới, và chạy test của API.",
+  data_integrity: "Thử ghi và migration trên bản sao dữ liệu thật; tìm trường bị mất hoặc bị ghi đè.",
+  state_management: "Mở các màn hình đọc state này sau khi thực hiện hành động làm đổi nó (dữ liệu cũ, cache).",
+  validation: "Nhập dữ liệu hợp lệ, không hợp lệ và giá trị biên ở các form bị ảnh hưởng.",
+  ui_behavior: "Mở các màn hình bị ảnh hưởng, gồm cả trạng thái đang tải, trống và lỗi.",
+  shared_code: "Nhiều màn hình phụ thuộc vào thay đổi này: mở nhanh từng route bị ảnh hưởng.",
+  test_coverage: "Chưa thấy test liên quan: chạy hoặc viết thêm test cho thay đổi này.",
+  configuration: "Cài đặt lại từ đầu, kiểm tra build, biến môi trường và phiên bản thư viện.",
+};
+
+const AREA: Record<string, string> = {
+  Ui: "giao diện",
+  "Business logic": "nghiệp vụ",
+  Api: "gọi API",
+  State: "state",
+  Auth: "xác thực",
+  Validation: "validation",
+  Database: "database",
+  Config: "cấu hình",
+  Dependency: "thư viện",
+  Test: "test",
+};
+const area = (a: string) => AREA[a] ?? a;
+
+const REASONS: [RegExp, (...m: string[]) => string][] = [
+  [/^(.+) code changed \(rule .+\)$/, (a) => `Đổi code ${area(a!)}`],
+  [/^(.+) file \w+ \(rule .+\)$/, (a) => `Đổi file ${area(a!)}`],
+  [/^Middleware changed/, () => "Đổi middleware: chạy trước mọi route mà nó khớp"],
+  [/^Removed, but still used in (\d+)/, (n) => `Đã xóa nhưng còn ${n} nơi đang dùng`],
+  [/^Signature or export changed; (\d+)/, (n) => `Đổi chữ ký hoặc export; ${n} nơi gọi trực tiếp phải khớp theo`],
+  [/^Writes shared state (.+) \(.+\) read by (\d+)/, (s, n) => `Ghi vào state dùng chung ${s}, có ${n} nơi đọc`],
+  [/^Reaches (\d+) route\(s\) and (\d+) component/, (r, c) => `Lan tới ${r} route và ${c} component`],
+  [/^No related test found among (\d+)/, (n) => `Không thấy test liên quan trong ${n} file test`],
+];
+
+/** A risk rule's reason in Vietnamese; wording this table does not know is shown as the engine wrote it. */
+export function reasonLabel(reason: string): string {
+  for (const [re, to] of REASONS) {
+    const m = re.exec(reason);
+    if (m) return to(...m.slice(1));
+  }
+  return reason;
+}
+
+export const refName = (ref: string) => (ref === "WORKING_TREE" ? "thay đổi chưa commit" : ref);

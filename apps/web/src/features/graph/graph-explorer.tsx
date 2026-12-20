@@ -1,4 +1,5 @@
 "use client";
+import type { AnalysisResult } from "@dipro/domain";
 import { useQuery } from "@tanstack/react-query";
 import { Background, Controls, type Edge, MarkerType, type Node, Position, ReactFlow } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
@@ -11,16 +12,16 @@ import { layout } from "./layout";
 const LIMIT = 300; // P4.6: stays fluid at this size
 
 /** P4.6 / M05.4–M05.6: the graph around one symbol, with the analysis' changes and impacts marked. */
-export function GraphExplorer({ id }: { id: string }) {
+export function GraphExplorer({ id, start }: { id: string; start?: string }) {
   const run = useAnalysis(id);
   const result = useResult(id);
   const r = result.data;
   const changed = useMemo(() => new Set(r?.changedSymbols.map((s) => s.symbolId)), [r]);
   const affected = useMemo(() => new Set(r?.impactFindings.map((f) => f.affectedSymbolId)), [r]);
-  const [center, setCenter] = useState<string>("");
+  const [center, setCenter] = useState(start ?? "");
   const [depth, setDepth] = useState(1);
   const [target, setTarget] = useState("");
-  const focus = center || r?.changedSymbols[0]?.symbolId || "";
+  const focus = center || (r && widest(r)) || "";
   // The graph of the head commit; uncommitted work is not indexed as a commit, so HEAD stands in for it.
   const ref = r && r.headCommit !== "WORKING_TREE" ? r.headCommit : "HEAD";
   const projectId = run.data?.projectId ?? "";
@@ -85,7 +86,15 @@ export function GraphExplorer({ id }: { id: string }) {
     return { nodes, edges };
   }, [graph.data, focus, changed, affected, onPath]);
 
-  const choices = r ? [...new Set([...r.changedSymbols.map((s) => s.symbolId), ...affected])] : [];
+  const byName = (ids: Iterable<string>) =>
+    [...ids].sort((a, b) => splitSymbol(a).name.localeCompare(splitSymbol(b).name));
+  const onlyAffected = [...affected].filter((x) => !changed.has(x));
+  const choices: [string, string[]][] = [
+    // A node picked in the drawing may be neither changed nor affected.
+    ["Đang xem", focus && !changed.has(focus) && !affected.has(focus) ? [focus] : []],
+    ["Đã thay đổi", byName(changed)],
+    ["Bị ảnh hưởng", byName(onlyAffected)],
+  ];
 
   return (
     <div>
@@ -97,12 +106,18 @@ export function GraphExplorer({ id }: { id: string }) {
             value={focus}
             onChange={(e) => (setCenter(e.target.value), setTarget(""))}
           >
-            {choices.map((c) => (
-              <option key={c} value={c}>
-                {splitSymbol(c).name}
-                {changed.has(c) ? " (đã thay đổi)" : ""} | {splitSymbol(c).file}
-              </option>
-            ))}
+            {choices.map(
+              ([group, ids]) =>
+                ids.length > 0 && (
+                  <optgroup key={group} label={group}>
+                    {ids.map((c) => (
+                      <option key={c} value={c}>
+                        {splitSymbol(c).name} | {splitSymbol(c).file}
+                      </option>
+                    ))}
+                  </optgroup>
+                ),
+            )}
           </select>
         </label>
         <label>
@@ -114,7 +129,7 @@ export function GraphExplorer({ id }: { id: string }) {
           </select>
         </label>
         <label className="min-w-64 flex-1">
-          <span className="block text-sm font-medium">Tìm đường từ symbol này tới symbol ở giữa</span>
+          <span className="block text-sm font-medium">Tô đậm đường tới symbol</span>
           <select className="field mt-1 font-mono" value={target} onChange={(e) => setTarget(e.target.value)}>
             <option value="">Không chọn</option>
             {(graph.data?.nodes ?? [])
@@ -128,11 +143,22 @@ export function GraphExplorer({ id }: { id: string }) {
         </label>
       </div>
 
-      <p className="mt-3 text-[13px] text-muted">
-        Mũi tên đi theo hướng ảnh hưởng: từ thứ được dùng tới nơi dùng nó. Bên trái là thứ symbol ở giữa phụ thuộc vào,
-        bên phải là nơi dùng nó. Nét đứt là quan hệ suy luận, không do TypeChecker chứng minh.
-        {r?.headCommit === "WORKING_TREE" && " Đồ thị lấy từ HEAD vì thay đổi chưa commit không được lập chỉ mục."}
-      </p>
+      <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-muted">
+        <li className="flex items-center gap-1.5">
+          <span aria-hidden className="size-3.5 rounded-sm border border-ink bg-[#f7e28b]" /> Đã thay đổi
+        </li>
+        <li className="flex items-center gap-1.5">
+          <span aria-hidden className="size-3.5 rounded-sm border-2 border-pencil bg-sheet" /> Bị ảnh hưởng
+        </li>
+        <li>Trái: thứ nó phụ thuộc. Phải: nơi dùng nó.</li>
+        <li>Nét đứt: quan hệ suy luận, chưa được TypeChecker chứng minh.</li>
+        <li>Bấm vào một ô để đưa nó vào giữa.</li>
+      </ul>
+      {r?.headCommit === "WORKING_TREE" && (
+        <p className="mt-1 text-[13px] text-muted">
+          Đồ thị lấy từ HEAD vì thay đổi chưa commit không được lập chỉ mục.
+        </p>
+      )}
       {graph.data?.truncated && (
         <p className="mt-1 text-[13px] text-pencil">Chỉ hiện {LIMIT} node gần nhất. Giảm số bước để xem rõ hơn.</p>
       )}
@@ -140,22 +166,23 @@ export function GraphExplorer({ id }: { id: string }) {
         <p className="mt-1 text-[13px] text-muted">Không có đường phụ thuộc giữa hai symbol này.</p>
       )}
 
-      <div className="mt-4 h-[640px] overflow-hidden rounded-lg border border-rule bg-sheet">
+      <div className="panel mt-3 h-[max(26rem,calc(100dvh-21rem))] overflow-hidden">
         {graph.isError ? (
           <p className="p-4 text-pencil">{graph.error.message}</p>
         ) : !graph.data ? (
           <p className="p-4 text-muted">
-            {focus ? "Đang dựng đồ thị (lần đầu có thể mất vài giây)…" : "Chưa có symbol nào."}
+            {focus || !r ? "Đang dựng đồ thị (lần đầu có thể mất vài giây)…" : "Không có symbol nào để vẽ."}
           </p>
         ) : (
           <ReactFlow
+            key={`${focus} ${depth}`} // fit the view again when the graph changes
             nodes={nodes}
             edges={edges}
             fitView
             minZoom={0.1}
             nodesConnectable={false}
             onlyRenderVisibleElements
-            onNodeDoubleClick={(_, n) => (setCenter(n.id), setTarget(""))}
+            onNodeClick={(_, n) => (setCenter(n.id), setTarget(""))}
             proOptions={{ hideAttribution: true }}
           >
             <Background gap={24} size={1} color="var(--color-rule)" />
@@ -163,13 +190,20 @@ export function GraphExplorer({ id }: { id: string }) {
           </ReactFlow>
         )}
       </div>
-      <p className="mt-2 text-[13px] text-muted">Nhấp đúp vào một node để đặt nó vào giữa.</p>
     </div>
   );
 }
 
+/** The changed symbol that reaches the most: a first picture worth looking at. */
+function widest(r: AnalysisResult) {
+  const n = new Map<string, number>();
+  for (const f of r.impactFindings) n.set(f.sourceSymbolId, (n.get(f.sourceSymbolId) ?? 0) + 1);
+  return [...n].sort((a, b) => b[1] - a[1])[0]?.[0] ?? r.changedSymbols[0]?.symbolId;
+}
+
+// Opaque fills: edges run behind the nodes.
 const NODE_TONE = {
-  changed: "!border-ink !bg-marker/60",
+  changed: "!border-ink !bg-[#f7e28b]",
   affected: "!border-pencil !border-2 !bg-sheet",
   focus: "!border-ink !border-2 !bg-sheet",
   plain: "!border-rule !bg-sheet",

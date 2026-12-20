@@ -14,33 +14,38 @@ export default function Home() {
         Chọn một dự án, so sánh hai nhánh. Mỗi chỗ bị ảnh hưởng đi kèm đường phụ thuộc và dòng code làm bằng chứng.
       </p>
 
-      <section className="mt-10" aria-labelledby="add">
-        <h2 id="add" className="sr-only">
-          Thêm dự án
-        </h2>
-        <AddProject />
-      </section>
-
       {list.length > 0 && (
-        <section className="mt-12" aria-labelledby="projects">
+        <section className="mt-8" aria-labelledby="projects">
           <h2 id="projects" className="text-lg font-semibold">
-            Dự án đã thêm
+            Chọn dự án để phân tích
           </h2>
-          <ul className="mt-3 divide-y divide-rule border-y border-rule">
+          <ul className="panel mt-3 divide-y divide-rule overflow-hidden">
             {list.map((p) => (
               <li key={p.id}>
                 <Link
                   href={`/projects/${p.id}`}
-                  className="grid gap-1 py-3 hover:bg-sheet sm:grid-cols-[14rem_1fr] sm:gap-4"
+                  className="grid gap-x-6 gap-y-0.5 px-4 py-3 -outline-offset-2 hover:bg-paper sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
                 >
-                  <span className="font-medium">{p.name}</span>
-                  <span className="truncate font-mono text-[13px] text-muted">{p.path}</span>
+                  <span className="min-w-0">
+                    <span className="font-medium">{p.name}</span>
+                    <span className="block truncate font-mono text-[12.5px] text-muted">{p.path}</span>
+                  </span>
+                  <span className="text-[13px] text-muted">
+                    {p.profile?.frameworks.map((f) => `${f.name} ${f.version}`).join(", ")}
+                  </span>
                 </Link>
               </li>
             ))}
           </ul>
         </section>
       )}
+
+      <section id="add" className="mt-10 scroll-mt-6" aria-labelledby="add-title">
+        <h2 id="add-title" className="mb-3 text-lg font-semibold">
+          Thêm dự án
+        </h2>
+        <AddProject />
+      </section>
     </div>
   );
 }

@@ -29,17 +29,17 @@ test("add a project, analyze a branch, follow the impact to its evidence", async
   await expect(
     page.getByRole("region", { name: "Điểm cần review trước" }).getByText("src/lib/price.ts:1"),
   ).toBeVisible();
-  await page.getByRole("link", { name: "Rủi ro", exact: true }).click();
+  await page.getByRole("link", { name: /^Rủi ro/ }).click();
   await expect(page.getByText("Không phải xác suất có bug.")).toBeVisible();
   const risk = page.getByRole("listitem").filter({ hasText: "no-related-test" }).first();
   await expect(risk).toContainText("total");
   await expect(risk).toContainText("wide-reach");
-  await risk.getByRole("button", { name: "src/lib/price.ts:1" }).first().click();
+  await risk.getByRole("button", { name: "src/lib/price.ts:1", exact: true }).first().click();
   await expect(page.getByLabel("src/lib/price.ts, quanh dòng 1")).toContainText("return a * 2;");
   await page.getByRole("link", { name: "Tổng quan", exact: true }).click();
 
   // P4.5: the chain total → Cart → Checkout, with the line that proves the first hop.
-  await page.getByRole("link", { name: "Ảnh hưởng", exact: true }).click();
+  await page.getByRole("link", { name: /^Ảnh hưởng/ }).click();
   const checkout = page.getByRole("button", { name: /Checkout/ }).first();
   await checkout.click();
   await page.getByRole("button", { name: /được dùng tại src\/components\/cart\.tsx:3/ }).click();
@@ -56,7 +56,7 @@ test("add a project, analyze a branch, follow the impact to its evidence", async
   await expect(page.getByRole("button", { name: "Đúng", exact: true })).toHaveAttribute("aria-pressed", "true");
 
   // P4.7: the diff of the changed file.
-  await page.getByRole("link", { name: "Diff", exact: true }).click();
+  await page.getByRole("link", { name: /^Diff/ }).click();
   await expect(page.locator(".diff")).toContainText("return a * 2;");
 
   // P6.1: with AI off (the default), the AI tab says how to turn it on and nothing else breaks.
@@ -118,6 +118,11 @@ test("add a project, analyze a branch, follow the impact to its evidence", async
   await expect(page.getByLabel("src/lib/price.ts, quanh dòng 1").last()).toContainText("return a * 2;");
   await expect(page.getByRole("link", { name: "CSV" })).toHaveAttribute("href", /test-plan\?format=csv/);
   await page.unroute("**/api/v1/analyses/*/insights");
+
+  // A hotspot on the overview opens the diff of its file.
+  await page.getByRole("link", { name: "Tổng quan", exact: true }).click();
+  await page.getByRole("link", { name: "src/lib/price.ts:1" }).click();
+  await expect(page.getByRole("heading", { name: "src/lib/price.ts" })).toBeVisible();
 
   // P4.6: the graph around the changed symbol.
   await page.getByRole("link", { name: "Đồ thị phụ thuộc" }).click();

@@ -311,6 +311,7 @@ snapshot ở cache đĩa thay vì bảng blob; `changed_symbols`/`finding_feedba
 - P4.6: React Flow, 1–3 bước, tối đa 300 node, đánh dấu chỗ thay đổi và bị ảnh hưởng, tìm đường giữa 2 node.
 - P4.7: react-diff-view, một cột hoặc hai cột.
 - P4.8: feedback Đúng / Không quan trọng / Báo sai, lưu theo fingerprint và giữ qua các lần phân tích (có test).
+- Làm lại giao diện (2026-12-20), thử trên commit thật của repo english (186 symbol, 114 chỗ ảnh hưởng, 72 route): Tổng quan mở đầu bằng hình thay đổi lan qua từng bước; danh sách dài được gom nhóm và rút gọn; lý do rủi ro bằng tiếng Việt; từ rủi ro và symbol mở thẳng diff, từ chỗ ảnh hưởng mở thẳng đồ thị. Sửa lỗi Tổng quan tràn ngang khi có nhiều symbol và lỗi key trùng ở trang So sánh.
 - E2E Playwright cho luồng chính chạy trong CI. Đã thử trên repo english: kiểm tra giao diện qua ảnh chụp ở 1440px và 390px.
 
 ### ⛳ Gate V1 — Pilot nội bộ (1 tuần) — ✅ Đạt 2026-12-19 (chờ dev xác nhận nhãn)

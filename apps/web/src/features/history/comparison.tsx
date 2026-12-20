@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { api } from "@/lib/api";
 import { KIND_LABEL, RISK_LEVEL_LABEL, short, splitSymbol, when } from "@/lib/format";
+import { Capped } from "@/lib/ui";
 
 /** M06.8 / M11.9: what a later run finds that an earlier one did not, and the reverse. */
 export function Comparison({ a, b }: { a: string; b: string }) {
@@ -14,7 +15,7 @@ export function Comparison({ a, b }: { a: string; b: string }) {
   const label = (r: typeof c.earlier) =>
     `${r.baseRef} ← ${r.headRef === "WORKING_TREE" ? "chưa commit" : r.headRef} (${short(r.headCommit)})`;
   return (
-    <div className="space-y-10">
+    <div className="space-y-5">
       <dl className="grid gap-x-8 gap-y-2 text-sm sm:grid-cols-[6rem_1fr]">
         <dt className="text-muted">Trước</dt>
         <dd>
@@ -87,12 +88,12 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section aria-label={title}>
-      <h2 className="text-lg font-semibold">
+    <section aria-label={title} className="panel p-5">
+      <h2 className="text-base font-semibold">
         {title}
         {unchanged !== null && <span className="ml-2 text-sm font-normal text-muted">{unchanged} giữ nguyên</span>}
       </h2>
-      <div className="mt-3 grid gap-6 md:grid-cols-3">{children}</div>
+      <div className="mt-3 grid gap-6 md:grid-cols-[repeat(auto-fit,minmax(15rem,1fr))]">{children}</div>
     </section>
   );
 }
@@ -131,14 +132,18 @@ function Plain({
       {items.length === 0 ? (
         <p className="mt-1 text-[13px] text-muted">Không có.</p>
       ) : (
-        <ul className="mt-1 space-y-1 text-[13px]">
-          {items.map((x, i) => (
-            <li key={`${x}${files?.[i] ?? ""}`}>
-              <span className={`font-mono ${MARK[mark]}`}>{x}</span>
-              {files?.[i] && <code className="block font-mono text-[12px] break-all text-muted">{files[i]}</code>}
-            </li>
-          ))}
-        </ul>
+        <Capped items={items.map((text, i) => ({ text, file: files?.[i] }))} limit={8}>
+          {(shown) => (
+            <ul className="mt-1 space-y-1 text-[13px]">
+              {shown.map(({ text, file }, i) => (
+                <li key={i}>
+                  <span className={`font-mono break-all ${MARK[mark]}`}>{text}</span>
+                  {file && <code className="block font-mono text-[12px] break-all text-muted">{file}</code>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Capped>
       )}
     </div>
   );

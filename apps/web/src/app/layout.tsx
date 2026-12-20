@@ -17,7 +17,8 @@ export const metadata: Metadata = { title: "DIPRO Impact Analyzer", description:
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="vi" className={`${ui.variable} ${code.variable}`}>
-      <body>
+      {/* Browser extensions (ColorZilla, Grammarly) add attributes to <body> before React loads. */}
+      <body suppressHydrationWarning>
         <Providers>
           <div className="grid min-h-dvh md:grid-cols-[15rem_minmax(0,1fr)]">
             <ProjectNav />
