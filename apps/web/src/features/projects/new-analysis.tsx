@@ -1,6 +1,7 @@
 "use client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
+import { Combobox } from "@/components/ui/combobox";
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { Segmented } from "@/lib/ui";
@@ -98,14 +99,17 @@ function BranchSelect(p: {
 }) {
   return (
     <div>
-      <label htmlFor={p.id} className="block text-sm font-medium">
+      <span id={p.id} className="block text-sm font-medium">
         {p.label}
-      </label>
-      <select id={p.id} className="field mt-1 font-mono" value={p.value} onChange={(e) => p.onChange(e.target.value)}>
-        {p.options.map((o) => (
-          <option key={o}>{o}</option>
-        ))}
-      </select>
+      </span>
+      <Combobox
+        aria-labelledby={p.id}
+        searchPlaceholder="Tìm nhánh…"
+        className="mt-1"
+        value={p.value}
+        onChange={p.onChange}
+        groups={[{ items: p.options.map((o) => ({ value: o, label: o })) }]}
+      />
     </div>
   );
 }

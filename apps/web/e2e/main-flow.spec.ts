@@ -15,8 +15,8 @@ test("add a project, analyze a branch, follow the impact to its evidence", async
   await expect(page.getByText("Next.js App Router")).toBeVisible();
 
   // P4.3: pick branches, start, watch progress to completion.
-  await expect(page.getByLabel("Nhánh gốc")).toHaveValue("main");
-  await expect(page.getByLabel("Nhánh thay đổi")).toHaveValue("feature/double-price");
+  await expect(page.getByRole("combobox", { name: "Nhánh gốc" })).toHaveText("main");
+  await expect(page.getByRole("combobox", { name: "Nhánh thay đổi" })).toHaveText("feature/double-price");
   await page.getByRole("button", { name: "Bắt đầu phân tích" }).click();
   await expect(page).toHaveURL(/\/analyses\//);
   await expect(page.getByText("Hoàn tất")).toBeVisible({ timeout: 60_000 });
@@ -130,7 +130,8 @@ test("add a project, analyze a branch, follow the impact to its evidence", async
 
   // Phase 7: a second run with nothing changed (main ← main), then compare the two from the project page.
   await page.getByRole("main").getByRole("link", { name: "shop", exact: true }).click();
-  await page.getByLabel("Nhánh thay đổi").selectOption("main");
+  await page.getByRole("combobox", { name: "Nhánh thay đổi" }).click();
+  await page.getByRole("option", { name: "main", exact: true }).click();
   await page.getByRole("button", { name: "Bắt đầu phân tích" }).click();
   await expect(page.getByText("Hoàn tất")).toBeVisible({ timeout: 60_000 });
   await page.getByRole("main").getByRole("link", { name: "shop", exact: true }).click();

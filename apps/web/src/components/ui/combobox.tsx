@@ -12,6 +12,7 @@ export function Combobox({
   onChange,
   groups,
   clearLabel,
+  searchPlaceholder = "Tìm theo tên hoặc file…",
   className = "",
   ...aria
 }: {
@@ -20,6 +21,7 @@ export function Combobox({
   groups: { heading?: string; items: ComboItem[] }[];
   /** Adds a first option that sets the value to "". */
   clearLabel?: string;
+  searchPlaceholder?: string;
   className?: string;
   "aria-labelledby"?: string;
 }) {
@@ -50,7 +52,7 @@ export function Combobox({
           <Command filter={rank}>
             <Command.Input
               autoFocus
-              placeholder="Tìm theo tên hoặc file…"
+              placeholder={searchPlaceholder}
               className="h-9 w-full border-b border-rule bg-transparent px-3 outline-none placeholder:text-muted/70"
             />
             <Command.List className="max-h-72 overflow-y-auto p-1">

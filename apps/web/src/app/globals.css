@@ -1,18 +1,24 @@
 @import "tailwindcss";
 
 /*
- * "Review pass" palette: cool paper, ink, a highlighter for what changed and a red pencil for what it breaks.
- * Confidence is drawn with line weight and dashes, never with these colours (confidence ≠ severity).
+ * "Workbench" palette: warm paper, ink outlines, pastel chips; a highlighter for what changed and a red pencil for
+ * what it breaks. Confidence is drawn with line weight and dashes, never with these colours (confidence ≠ severity).
  */
 @theme {
-  --color-paper: #f2f4f6;
-  --color-sheet: #ffffff;
-  --color-ink: #16202a;
-  --color-muted: #5a6775;
-  --color-rule: #d3d9df;
-  --color-marker: #f2cf3e;
+  --color-paper: #f4efe6;
+  --color-sheet: #fdfbf7;
+  --color-ink: #24211c;
+  --color-muted: #6c6458;
+  --color-rule: #ddd4c4;
+  --color-marker: #f0cf5a;
   --color-pencil: #c2412d;
-  --color-ok: #2f7550;
+  --color-ok: #3d7d4f;
+  /* Chip fills: each says what kind of fact it is, the word always says which. */
+  --color-butter: #f5e6b8;
+  --color-sage: #d7e8cd;
+  --color-lilac: #e1daf4;
+  --color-peach: #f4d4bf;
+  --radius-card: 14px;
   --font-sans: var(--font-ui), system-ui, sans-serif;
   --font-mono: var(--font-code), ui-monospace, monospace;
 }
@@ -22,6 +28,12 @@
     background: var(--color-paper);
     color: var(--color-ink);
     font-feature-settings: "tnum" 1; /* numbers line up in tables */
+  }
+  /* Headings speak in the workbench's monospace voice; running text stays in the reading face. */
+  h1,
+  h2,
+  h3 {
+    @apply font-mono tracking-tight;
   }
   body {
     @apply font-sans text-[15px] leading-6 antialiased;
@@ -43,6 +55,13 @@
   }
 }
 
+/* Something you can press or that stands for one fact: ink outline with a hard shadow, like a key cap. */
+@utility raised {
+  border-width: 1.5px;
+  border-color: var(--color-ink);
+  box-shadow: 0 2.5px 0 var(--color-ink);
+}
+
 @layer components {
   /* What changed: a highlighter stroke behind the text, the way a reviewer marks a line. */
   .mark-changed {
@@ -56,7 +75,10 @@
     text-underline-offset: 4px;
   }
   .panel {
-    @apply rounded-lg border border-rule bg-sheet;
+    @apply rounded-(--radius-card) border-[1.5px] border-ink/20 bg-sheet shadow-[0_1px_0_rgb(36_33_28/0.06),0_10px_24px_-18px_rgb(36_33_28/0.35)];
+  }
+  .chip {
+    @apply raised inline-flex h-7 items-center gap-1.5 rounded-full bg-sheet px-3 font-mono text-[12.5px] font-medium whitespace-nowrap text-ink;
   }
   .link {
     @apply underline decoration-muted/40 underline-offset-4 hover:decoration-ink;
@@ -75,12 +97,12 @@
     --diff-code-delete-background-color: #fcf0ee;
   }
   .btn {
-    @apply inline-flex h-9 items-center gap-2 rounded-md border border-ink bg-ink px-3.5 text-sm font-medium text-paper hover:bg-ink/85 disabled:cursor-not-allowed disabled:opacity-40;
+    @apply raised inline-flex h-10 items-center gap-2 rounded-full bg-marker px-5 font-mono text-sm font-semibold text-ink transition-[translate,box-shadow] duration-75 hover:bg-[#f5d96f] active:translate-y-[2px] active:shadow-[0_0.5px_0_var(--color-ink)] disabled:cursor-not-allowed disabled:opacity-40 disabled:active:translate-y-0;
   }
   .btn-quiet {
-    @apply inline-flex h-9 items-center gap-2 rounded-md border border-rule bg-sheet px-3.5 text-sm font-medium text-ink hover:border-ink disabled:opacity-40;
+    @apply raised inline-flex h-10 items-center gap-2 rounded-full bg-sheet px-4 font-mono text-sm font-medium text-ink transition-[translate,box-shadow] duration-75 hover:bg-paper active:translate-y-[2px] active:shadow-[0_0.5px_0_var(--color-ink)] disabled:opacity-40;
   }
   .field {
-    @apply h-9 w-full rounded-md border border-rule bg-sheet px-3 text-sm text-ink placeholder:text-muted/70 focus-visible:border-ink;
+    @apply h-10 w-full rounded-xl border-[1.5px] border-ink/35 bg-sheet px-3 text-sm text-ink placeholder:text-muted/70 hover:border-ink/60 focus-visible:border-ink;
   }
 }

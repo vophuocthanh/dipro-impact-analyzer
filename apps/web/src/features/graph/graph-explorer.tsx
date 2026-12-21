@@ -3,6 +3,7 @@ import type { AnalysisResult } from "@dipro/domain";
 import { useQuery } from "@tanstack/react-query";
 import {
   Background,
+  BackgroundVariant,
   BaseEdge,
   Controls,
   type Edge,
@@ -80,7 +81,7 @@ export function GraphExplorer({ id, start }: { id: string; start?: string }) {
         sourcePosition: Position.Right,
         targetPosition: Position.Left,
         data: { label: <NodeLabel id={n.id} tone={tone} kind={n.kind} /> },
-        className: `!w-[230px] !rounded-md !px-2 !py-1.5 !text-left ${NODE_TONE[tone]} ${
+        className: `!w-[230px] !rounded-xl !px-2.5 !py-2 !text-left ${NODE_TONE[tone]} ${
           onPath.nodes.size && !onPath.nodes.has(n.id) ? "opacity-35" : ""
         }`,
       };
@@ -201,10 +202,10 @@ export function GraphExplorer({ id, start }: { id: string; start?: string }) {
 
       <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-muted">
         <li className="flex items-center gap-1.5">
-          <span aria-hidden className="size-3.5 rounded-sm border border-ink bg-[#f7e28b]" /> Đã thay đổi
+          <span aria-hidden className="size-3.5 rounded-[4px] border-[1.5px] border-ink bg-butter" /> Đã thay đổi
         </li>
         <li className="flex items-center gap-1.5">
-          <span aria-hidden className="size-3.5 rounded-sm border-2 border-pencil bg-sheet" /> Bị ảnh hưởng
+          <span aria-hidden className="size-3.5 rounded-[4px] border-2 border-pencil bg-sheet" /> Bị ảnh hưởng
         </li>
         <li>Trái: thứ nó phụ thuộc. Phải: nơi dùng nó.</li>
         <li>Nét đứt: quan hệ suy luận, chưa được TypeChecker chứng minh.</li>
@@ -258,7 +259,7 @@ export function GraphExplorer({ id, start }: { id: string; start?: string }) {
             onPaneClick={() => setPicked("")}
             proOptions={{ hideAttribution: true }}
           >
-            <Background gap={24} size={1} color="var(--color-rule)" />
+            <Background variant={BackgroundVariant.Lines} gap={28} color="rgb(36 33 28 / 0.07)" />
             <Controls showInteractive={false} />
           </ReactFlow>
         )}
@@ -292,10 +293,10 @@ function widest(r: AnalysisResult) {
 
 // Opaque fills: edges run behind the nodes.
 const NODE_TONE = {
-  changed: "!border-ink !bg-[#f7e28b]",
-  affected: "!border-pencil !border-2 !bg-sheet",
-  focus: "!border-ink !border-2 !bg-sheet",
-  plain: "!border-rule !bg-sheet",
+  changed: "!border-[1.5px] !border-ink !bg-butter !shadow-[0_3px_0_var(--color-ink)]",
+  affected: "!border-2 !border-pencil !bg-sheet !shadow-[0_3px_0_var(--color-pencil)]",
+  focus: "!border-2 !border-ink !bg-sheet !shadow-[0_3px_0_var(--color-ink)]",
+  plain: "!border-[1.5px] !border-ink/30 !bg-sheet",
 } as const;
 
 function NodeLabel({ id, kind, tone }: { id: string; kind: string; tone: keyof typeof NODE_TONE }) {

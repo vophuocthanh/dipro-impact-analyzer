@@ -20,7 +20,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       {/* Browser extensions (ColorZilla, Grammarly) add attributes to <body> before React loads. */}
       <body suppressHydrationWarning>
         <Providers>
-          <div className="grid min-h-dvh md:grid-cols-[15rem_minmax(0,1fr)]">
+          <div className="grid min-h-dvh grid-cols-[minmax(0,1fr)] md:grid-cols-[15rem_minmax(0,1fr)]">
             <ProjectNav />
             <main className="min-w-0 px-5 py-6 md:px-10 md:py-8">{children}</main>
           </div>
