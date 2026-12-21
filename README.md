@@ -142,7 +142,7 @@ Mở dashboard, bấm **Thêm dự án** (đường dẫn thư mục trên máy)
 | Đọc diff trên GitHub                                  | Chỉ thấy dòng bị sửa, không thấy nơi đang dùng code đó                 | Liệt kê component, hook, route bị ảnh hưởng, kèm chuỗi phụ thuộc tới từng chỗ                                     |
 | "Find All References" trong IDE                       | Tìm từng symbol một, một cấp, phải tự lần tiếp                         | Tự lần nhiều cấp cho mọi symbol thay đổi trong cả PR, ra luôn danh sách route                                     |
 | `grep` / tìm theo chữ                                 | Sót khi đổi tên qua alias hay barrel `export *`; khớp nhầm chữ trùng   | Dùng TypeChecker: resolve đúng qua alias và barrel. Đổi format hay comment không tính là thay đổi                 |
-| "Affected" của Nx / Turborepo, đồ thị import (madge…) | Tính ở cấp package hoặc file: sửa 1 hàm là cả file/package bị đánh dấu | Tính ở cấp symbol và member (`authService.login`), nên ít báo thừa (pilot Gate V1: precision 99,9%)               |
+| "Affected" của Nx / Turborepo, đồ thị import (madge…) | Tính ở cấp package hoặc file: sửa 1 hàm là cả file/package bị đánh dấu | Tính ở cấp symbol và member (`authService.login`), nên ít báo thừa (pilot: precision 99,9%)                       |
 | `jest --findRelatedTests`                             | Chỉ dựa vào import của file                                            | Theo chuỗi ảnh hưởng thật; báo rõ symbol nào chưa thấy test                                                       |
 | AI review PR                                          | Có thể bịa, không giải thích được vì sao                               | Chỉ báo những gì TypeChecker chứng minh được. AI là tùy chọn, và nhận định không trích được bằng chứng sẽ bị loại |
 | Tester hỏi dev "cần test lại trang nào?"              | Phụ thuộc trí nhớ của dev                                              | Danh sách route bị ảnh hưởng; kế hoạch test xuất CSV (khi bật AI)                                                 |
@@ -180,7 +180,6 @@ Hạn chế hiện tại:
 - [Cách hoạt động](#cách-hoạt-động)
 - [Cấu trúc repo](#cấu-trúc-repo)
 - [Phát triển](#phát-triển)
-- [Lộ trình](#lộ-trình)
 - [License](#license)
 
 ## Cài CLI
@@ -328,7 +327,7 @@ Import động không literal, import không resolve được, file > 1 MB và f
 | `apps/api`                 | NestJS + Fastify + SWC; phân tích trong worker thread; tiến độ qua SSE; Swagger UI           |
 | `apps/web`                 | Dashboard Next.js (Tailwind, TanStack Query, React Flow, react-diff-view); gọi API qua proxy |
 | `apps/cli`                 | `dipro-impact analyze / ci / diff / project`; đóng gói thành `@dipro/impact-cli`             |
-| `benchmarks`               | Tình huống gán nhãn (`pnpm bench`), oracle trên repo thật, pilot Gate V1, eval AI            |
+| `benchmarks`               | Tình huống gán nhãn (`pnpm bench`), oracle trên repo thật, pilot, eval AI                    |
 
 ## Phát triển
 
@@ -344,16 +343,6 @@ pnpm --filter @dipro/cli package                         # build file .tgz của
 - Ranh giới giữa các layer được ESLint kiểm tra ([ADR-002](docs/adr/ADR-002-modular-monolith.md)). Quyết định thiết kế: [docs/adr](docs/adr/README.md).
 - Commit theo Conventional Commits (`feat(engine): …`, `fix(cli): …`); làm việc trên nhánh `dev`.
 - Phát hành CLI: tăng `version` trong `apps/cli/package.json`, merge, rồi push tag `cli-v<version>`.
-
-## Lộ trình
-
-**Đã xong:**
-
-- V1: lõi phân tích chính xác, API, dashboard; Gate V1 đạt.
-- V2: state, test, risk, lớp AI.
-- Một phần V3: lịch sử và so sánh lần phân tích, xu hướng, lệnh CI, đóng gói CLI.
-
-**Chưa làm:** eval AI với lời gọi thật (Gate V2), feedback cho risk, ảnh hưởng state ở cấp field, provider OpenAI, GitHub App và webhook, team và phân quyền, Postgres dùng chung kèm worker, báo cáo theo team.
 
 ## License
 
