@@ -56,6 +56,85 @@ Hoặc để nó tự comment vào mọi PR: thêm [workflow GitHub Actions ho�
 
 Dashboard còn có diff, so sánh hai lần phân tích, xu hướng qua nhiều lần, và kế hoạch test do AI gợi ý (khi bật). Cách chạy: [Dashboard và API](#dashboard-và-api).
 
+## Cách dùng
+
+Có 3 cách, chọn theo việc bạn cần:
+
+| Bạn muốn                                    | Dùng                                       |
+| ------------------------------------------- | ------------------------------------------ |
+| Xem nhanh trên máy mình                     | [1. CLI](#1-cli-chạy-trên-máy)             |
+| PR nào cũng tự có comment báo ảnh hưởng     | [2. CI](#2-ci-tự-comment-vào-mỗi-pr)       |
+| Bấm xem chi tiết, đồ thị, lịch sử phân tích | [3. Dashboard](#3-dashboard-xem-trực-quan) |
+
+### 1. CLI: chạy trên máy
+
+Cài một lần (cần Node ≥ 22.18 và git). Chạy lại lệnh này để lên bản mới nhất.
+
+```bash
+npm install -g https://github.com/vophuocthanh/dipro-impact-analyzer/releases/latest/download/dipro-impact-cli.tgz
+```
+
+Trong thư mục dự án:
+
+```bash
+dipro-impact analyze -p . -b dev -H feature/xyz        # nhánh của bạn so với nhánh gốc, giống diff của PR
+dipro-impact analyze -p . -b HEAD                      # thay đổi chưa commit
+dipro-impact analyze -p . -b dev -H feature/xyz -f json -o impact.json
+dipro-impact project scan .                            # framework, router, thư viện của dự án
+```
+
+Kết quả gồm chỗ đã đổi, trang và API bị ảnh hưởng, chỗ nên review trước, và hàm chưa thấy test. Công cụ chỉ đọc repo, không sửa gì. Chi tiết: [Cài CLI](#cài-cli).
+
+### 2. CI: tự comment vào mỗi PR
+
+Thêm `.github/workflows/impact.yml` vào repo dự án:
+
+```yaml
+name: Impact analysis
+on: pull_request
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  impact:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install -g https://github.com/vophuocthanh/dipro-impact-analyzer/releases/latest/download/dipro-impact-cli.tgz
+      - run: dipro-impact ci -o impact-report.md --comment
+```
+
+- Push thêm vào PR thì công cụ sửa lại đúng comment cũ, không đăng thêm.
+- Thêm `--fail-on high` nếu muốn job fail khi có rủi ro cao.
+- Link `latest` tự lấy bản mới, không phải sửa version ở từng repo.
+- GitLab CI và các tùy chọn khác: [docs/ci.md](docs/ci.md).
+
+### 3. Dashboard: xem trực quan
+
+Chạy từ source của repo này:
+
+```bash
+pnpm install
+pnpm db:local                    # Postgres local trong Docker, cổng 5433
+pnpm --filter @dipro/api dev     # API ở http://127.0.0.1:4000
+pnpm --filter @dipro/web dev     # dashboard ở http://127.0.0.1:3000
+```
+
+Mở dashboard, bấm **Thêm dự án** (đường dẫn thư mục trên máy), chọn 2 nhánh rồi **Bắt đầu phân tích**. Mỗi lần phân tích có các tab Tổng quan, Ảnh hưởng, Rủi ro, Diff, Đồ thị phụ thuộc và AI & kế hoạch test. Trang dự án có lịch sử, so sánh 2 lần phân tích và xu hướng. Chi tiết: [Dashboard và API](#dashboard-và-api).
+
+**AI (tùy chọn, tính phí):** đăng nhập một lần bằng `ant auth login` (hoặc đặt `ANTHROPIC_API_KEY`), rồi chạy API với `DIPRO_AI=claude`. AI thêm tóm tắt, kịch bản test, checklist review và kế hoạch test xuất CSV. Xem [AI](#ai).
+
+### Gợi ý dùng hằng ngày
+
+- **Dev:** chạy `dipro-impact analyze -p . -b HEAD` trước khi commit để biết mình đang ảnh hưởng tới đâu.
+- **Reviewer:** đọc comment trên PR, review theo thứ tự trong bảng "Review first".
+- **Tester:** lấy danh sách "Affected routes" để biết trang nào cần test lại.
+
 ## Khác gì cách làm thông thường
 
 | Cách thường làm                                       | Hạn chế                                                                | DIPRO Impact Analyzer                                                                                             |
@@ -89,6 +168,7 @@ Hạn chế hiện tại:
 - [Vì sao nên dùng](#vì-sao-nên-dùng)
 - [Thử ngay](#thử-ngay)
 - [Xem trong dashboard](#xem-trong-dashboard)
+- [Cách dùng](#cách-dùng)
 - [Khác gì cách làm thông thường](#khác-gì-cách-làm-thông-thường)
 - [Cài CLI](#cài-cli)
 - [Chạy từ source](#chạy-từ-source)
