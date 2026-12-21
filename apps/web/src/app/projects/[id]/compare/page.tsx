@@ -13,7 +13,7 @@ export default function ComparePage({
   const { id } = use(params);
   const { a, b } = use(searchParams);
   return (
-    <div className="max-w-6xl">
+    <div>
       <Link href={`/projects/${id}`} className="text-sm text-muted underline-offset-4 hover:underline">
         Về dự án
       </Link>

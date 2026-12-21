@@ -19,7 +19,7 @@ export default function AnalysisLayout({ children, params }: { children: ReactNo
   const r = run.data;
   const unfinished = r.status === "pending" || r.status === "running";
   return (
-    <div className="max-w-6xl">
+    <div>
       <AnalysisHeader run={r} projectName={project.data?.name} />
       <div className="mt-6">
         {unfinished ? (
