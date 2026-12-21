@@ -17,7 +17,7 @@ Dành cho dự án TypeScript/JavaScript, mạnh nhất với React và Next.js.
 - **Chính xác tới từng hàm.** Sửa một hàm thì chỉ những nơi dùng hàm đó bị tính, không phải cả file hay cả package. Đổi format hay comment không tính là thay đổi.
 - **Code ở lại máy bạn.** Chạy trên máy hoặc trong CI của bạn, chỉ đọc repo. AI là tùy chọn và tắt mặc định.
 
-Trong pilot trên 36 commit thật của 3 dự án, công cụ đạt **recall 100%, precision 99,9%**. Nhãn đối chiếu chưa được dev xác nhận; cách đo và giới hạn ở [gate-v1.md](docs/plan/gate-v1.md).
+Trong pilot trên 36 commit thật của 3 dự án, công cụ đạt **recall 100%, precision 99,9%**. Nhãn đối chiếu chưa được dev xác nhận.
 
 ## Thử ngay
 
@@ -313,7 +313,7 @@ Lời gọi HTTP (`fetch`, axios / ky và instance của chúng, wrapper tự vi
 
 Import động không literal, import không resolve được, file > 1 MB và file sinh tự động được liệt kê ở _Giới hạn phân tích_.
 
-Độ chính xác được đo, không phải giả định: `pnpm bench` chạy các tình huống đã gán nhãn tay và fail khi dưới ngưỡng plan §5.3. Kết quả pilot Gate V1 trên repo thật: [docs/plan/gate-v1.md](docs/plan/gate-v1.md).
+Độ chính xác được đo, không phải giả định: `pnpm bench` chạy các tình huống đã gán nhãn tay và fail khi dưới ngưỡng đặt sẵn.
 
 ## Cấu trúc repo
 
@@ -341,7 +341,7 @@ pnpm oracle /path/to/real/project 150                    # precision/recall củ
 pnpm --filter @dipro/cli package                         # build file .tgz của CLI vào apps/cli/dist/
 ```
 
-- Ranh giới giữa các layer được ESLint kiểm tra ([ADR-002](docs/adr/ADR-002-modular-monolith.md)). Quyết định thiết kế: [docs/adr](docs/adr/README.md). Plan và tiến độ: [docs/plan](docs/plan/implementation-plan.md).
+- Ranh giới giữa các layer được ESLint kiểm tra ([ADR-002](docs/adr/ADR-002-modular-monolith.md)). Quyết định thiết kế: [docs/adr](docs/adr/README.md).
 - Commit theo Conventional Commits (`feat(engine): …`, `fix(cli): …`); làm việc trên nhánh `dev`.
 - Phát hành CLI: tăng `version` trong `apps/cli/package.json`, merge, rồi push tag `cli-v<version>`.
 
@@ -353,7 +353,7 @@ pnpm --filter @dipro/cli package                         # build file .tgz của
 - V2: state, test, risk, lớp AI.
 - Một phần V3: lịch sử và so sánh lần phân tích, xu hướng, lệnh CI, đóng gói CLI.
 
-**Chưa làm:** eval AI với lời gọi thật (Gate V2), feedback cho risk, ảnh hưởng state ở cấp field, provider OpenAI, GitHub App và webhook, team và phân quyền, Postgres dùng chung kèm worker, báo cáo theo team. Chi tiết: [docs/plan/implementation-plan.md](docs/plan/implementation-plan.md).
+**Chưa làm:** eval AI với lời gọi thật (Gate V2), feedback cho risk, ảnh hưởng state ở cấp field, provider OpenAI, GitHub App và webhook, team và phân quyền, Postgres dùng chung kèm worker, báo cáo theo team.
 
 ## License
 
