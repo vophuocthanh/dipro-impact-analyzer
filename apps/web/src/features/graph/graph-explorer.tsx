@@ -1,9 +1,23 @@
 "use client";
 import type { AnalysisResult } from "@dipro/domain";
 import { useQuery } from "@tanstack/react-query";
-import { Background, Controls, type Edge, MarkerType, type Node, Position, ReactFlow } from "@xyflow/react";
+import {
+  Background,
+  BaseEdge,
+  Controls,
+  type Edge,
+  type EdgeProps,
+  getBezierPath,
+  MarkerType,
+  type Node,
+  Position,
+  type NodeChangeset,
+  ReactFlow,
+} from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { useMemo, useState } from "react";
+import { Combobox } from "@/components/ui/combobox";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { api } from "@/lib/api";
 import { splitSymbol } from "@/lib/format";
 import { useAnalysis, useResult } from "../analysis/use-analysis";
@@ -21,6 +35,10 @@ export function GraphExplorer({ id, start }: { id: string; start?: string }) {
   const [center, setCenter] = useState(start ?? "");
   const [depth, setDepth] = useState(1);
   const [target, setTarget] = useState("");
+  const [moving, setMoving] = useState(true);
+  const [picked, setPicked] = useState(""); // edge the user clicked: it stays bright, the rest fade
+  // React Flow's own copy of the nodes (drag positions, measured sizes), rebuilt from `nodes` when they change.
+  const [rf, setRf] = useState<{ view: string; base: Node[]; nodes: Node[] }>({ view: "", base: [], nodes: [] });
   const focus = center || (r && widest(r)) || "";
   // The graph of the head commit; uncommitted work is not indexed as a commit, so HEAD stands in for it.
   const ref = r && r.headCommit !== "WORKING_TREE" ? r.headCommit : "HEAD";
@@ -67,24 +85,53 @@ export function GraphExplorer({ id, start }: { id: string; start?: string }) {
         }`,
       };
     });
-    const edges: Edge[] = g.edges.map((e) => {
-      const hot = onPath.edges.has(`${e.to}>${e.from}`) || onPath.edges.has(`${e.from}>${e.to}`);
+    const edgeId = (e: (typeof g.edges)[number]) => `${e.from}>${e.to}>${e.kind}`;
+    const pick = g.edges.some((e) => edgeId(e) === picked) ? picked : ""; // ignore a pick from another view
+    const edges: Edge[] = g.edges.map((e, i) => {
+      const id = edgeId(e);
+      const hot = pick ? id === pick : onPath.edges.has(`${e.to}>${e.from}`) || onPath.edges.has(`${e.from}>${e.to}`);
+      const faded = (pick || onPath.edges.size) && !hot;
+      // Animate how the change spreads: along the chosen path, else every edge between changed/affected symbols.
+      const touched = (id: string) => changed.has(id) || affected.has(id);
+      const flow = moving && (pick || onPath.edges.size ? hot : touched(e.to) && touched(e.from));
       return {
-        id: `${e.from}>${e.to}>${e.kind}`,
+        id,
+        type: "flow",
+        data: { flow, delay: (i % 6) * 0.3 }, // stagger so dots leaving one node do not overlap
         // Drawn from the dependency to its user, the direction impact travels.
         source: e.to,
         target: e.from,
-        markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14 },
+        markerEnd: {
+          type: MarkerType.ArrowClosed,
+          width: 14,
+          height: 14,
+          color: hot ? "var(--color-pencil)" : undefined,
+        },
+        zIndex: hot ? 1 : 0,
         style: {
           stroke: hot ? "var(--color-pencil)" : "var(--color-muted)",
           strokeWidth: hot ? 2.5 : 1 + e.confidence,
           strokeDasharray: e.confidence < 1 ? "4 3" : undefined,
-          opacity: onPath.edges.size && !hot ? 0.25 : 1,
+          opacity: faded ? 0.15 : 1,
         },
       };
     });
     return { nodes, edges };
-  }, [graph.data, focus, changed, affected, onPath]);
+  }, [graph.data, focus, changed, affected, onPath, moving, picked]);
+
+  const view = `${focus} ${depth}`;
+  // Same view: keep where the user dragged nodes and their measured size, so edges never unmount mid-drag.
+  const sync = (st: typeof rf) => {
+    if (st.base === nodes) return st.nodes;
+    const old = st.view === view ? new Map(st.nodes.map((n) => [n.id, n])) : new Map<string, Node>();
+    return nodes.map((n) => {
+      const o = old.get(n.id);
+      return o ? { ...n, position: o.position, measured: o.measured } : n;
+    });
+  };
+  const shown = useMemo(() => sync(rf), [rf, nodes, view]);
+  const onNodesChange = (changes: NodeChangeset) =>
+    setRf((st) => ({ view, base: nodes, nodes: changes.applyTo(sync(st)) }));
 
   const byName = (ids: Iterable<string>) =>
     [...ids].sort((a, b) => splitSymbol(a).name.localeCompare(splitSymbol(b).name));
@@ -99,48 +146,57 @@ export function GraphExplorer({ id, start }: { id: string; start?: string }) {
   return (
     <div>
       <div className="flex flex-wrap items-end gap-4">
-        <label className="min-w-64 flex-1">
-          <span className="block text-sm font-medium">Symbol ở giữa</span>
-          <select
-            className="field mt-1 font-mono"
+        <div className="min-w-64 flex-1">
+          <span id="g-center" className="block text-sm font-medium">
+            Symbol ở giữa
+          </span>
+          <Combobox
+            aria-labelledby="g-center"
+            className="mt-1"
             value={focus}
-            onChange={(e) => (setCenter(e.target.value), setTarget(""))}
-          >
-            {choices.map(
-              ([group, ids]) =>
-                ids.length > 0 && (
-                  <optgroup key={group} label={group}>
-                    {ids.map((c) => (
-                      <option key={c} value={c}>
-                        {splitSymbol(c).name} | {splitSymbol(c).file}
-                      </option>
-                    ))}
-                  </optgroup>
-                ),
-            )}
-          </select>
-        </label>
-        <label>
-          <span className="block text-sm font-medium">Số bước</span>
-          <select className="field mt-1 w-24" value={depth} onChange={(e) => setDepth(Number(e.target.value))}>
-            {[1, 2, 3].map((d) => (
-              <option key={d}>{d}</option>
-            ))}
-          </select>
-        </label>
-        <label className="min-w-64 flex-1">
-          <span className="block text-sm font-medium">Tô đậm đường tới symbol</span>
-          <select className="field mt-1 font-mono" value={target} onChange={(e) => setTarget(e.target.value)}>
-            <option value="">Không chọn</option>
-            {(graph.data?.nodes ?? [])
-              .filter((n) => n.id !== focus)
-              .map((n) => (
-                <option key={n.id} value={n.id}>
-                  {n.name} | {n.filePath}
-                </option>
+            onChange={(v) => (setCenter(v), setTarget(""))}
+            groups={choices.map(([heading, ids]) => ({
+              heading,
+              items: ids.map((c) => ({ value: c, label: splitSymbol(c).name, hint: splitSymbol(c).file })),
+            }))}
+          />
+        </div>
+        <div>
+          <span id="g-depth" className="block text-sm font-medium">
+            Số bước
+          </span>
+          <Select value={String(depth)} onValueChange={(v) => setDepth(Number(v))}>
+            <SelectTrigger aria-labelledby="g-depth" className="mt-1 w-24">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {[1, 2, 3].map((d) => (
+                <SelectItem key={d} value={String(d)}>
+                  {d}
+                </SelectItem>
               ))}
-          </select>
-        </label>
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="min-w-64 flex-1">
+          <span id="g-target" className="block text-sm font-medium">
+            Tô đậm đường tới symbol
+          </span>
+          <Combobox
+            aria-labelledby="g-target"
+            className="mt-1"
+            value={target}
+            onChange={setTarget}
+            clearLabel="Không chọn"
+            groups={[
+              {
+                items: (graph.data?.nodes ?? [])
+                  .filter((n) => n.id !== focus)
+                  .map((n) => ({ value: n.id, label: n.name, hint: n.filePath })),
+              },
+            ]}
+          />
+        </div>
       </div>
 
       <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-muted">
@@ -152,7 +208,20 @@ export function GraphExplorer({ id, start }: { id: string; start?: string }) {
         </li>
         <li>Trái: thứ nó phụ thuộc. Phải: nơi dùng nó.</li>
         <li>Nét đứt: quan hệ suy luận, chưa được TypeChecker chứng minh.</li>
-        <li>Bấm vào một ô để đưa nó vào giữa.</li>
+        <li className="flex items-center gap-1.5">
+          <span aria-hidden className="size-2.5 rounded-full border border-sheet bg-pencil ring-1 ring-pencil" /> Chấm
+          chạy: hướng thay đổi lan đi
+        </li>
+        <li>Bấm vào một ô để đưa nó vào giữa. Bấm vào một đường để làm nổi nó, bấm chỗ trống để bỏ.</li>
+        <li>
+          <button
+            type="button"
+            className="underline underline-offset-2 hover:text-ink"
+            onClick={() => setMoving((m) => !m)}
+          >
+            {moving ? "Dừng chuyển động" : "Chạy lại chuyển động"}
+          </button>
+        </li>
       </ul>
       {r?.headCommit === "WORKING_TREE" && (
         <p className="mt-1 text-[13px] text-muted">
@@ -176,13 +245,17 @@ export function GraphExplorer({ id, start }: { id: string; start?: string }) {
         ) : (
           <ReactFlow
             key={`${focus} ${depth}`} // fit the view again when the graph changes
-            nodes={nodes}
+            nodes={shown}
+            onNodesChange={onNodesChange}
             edges={edges}
+            edgeTypes={EDGE_TYPES}
             fitView
             minZoom={0.1}
             nodesConnectable={false}
             onlyRenderVisibleElements
             onNodeClick={(_, n) => (setCenter(n.id), setTarget(""))}
+            onEdgeClick={(_, e) => setPicked((p) => (p === e.id ? "" : e.id))}
+            onPaneClick={() => setPicked("")}
             proOptions={{ hideAttribution: true }}
           >
             <Background gap={24} size={1} color="var(--color-rule)" />
@@ -193,6 +266,22 @@ export function GraphExplorer({ id, start }: { id: string; start?: string }) {
     </div>
   );
 }
+
+/** A bezier edge with a dot travelling source → target when the change flows through it. */
+function FlowEdge(p: EdgeProps) {
+  const [d] = getBezierPath(p);
+  return (
+    <>
+      <BaseEdge path={d} markerEnd={p.markerEnd} style={p.style} />
+      {p.data?.flow ? (
+        <circle r={4.5} className="flow-dot" fill="var(--color-pencil)" stroke="var(--color-sheet)" strokeWidth={1.5}>
+          <animateMotion dur="1.8s" begin={`${Number(p.data.delay ?? 0)}s`} repeatCount="indefinite" path={d} />
+        </circle>
+      ) : null}
+    </>
+  );
+}
+const EDGE_TYPES = { flow: FlowEdge };
 
 /** The changed symbol that reaches the most: a first picture worth looking at. */
 function widest(r: AnalysisResult) {
