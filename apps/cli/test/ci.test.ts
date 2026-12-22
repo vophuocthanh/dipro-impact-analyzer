@@ -76,6 +76,18 @@ describe("summary and gate", () => {
     expect(md).toContain("Not proof that no test exists.");
   });
 
+  it("folds the rest of a long list behind a click, and counts what is still left out", () => {
+    const routes = Array.from({ length: 8 }, (_, i) => ({ ...RESULT.affectedRoutes[0]!, path: `/r${i}` }));
+    const md = ciSummary({ ...RESULT, affectedRoutes: routes }, { maxItems: 3, foldedItems: 4 });
+    const [shown, hidden] = md.split("<summary>Show 4 more</summary>");
+    expect(shown).toContain("- `/r2`");
+    expect(shown).not.toContain("- `/r3`");
+    expect(hidden).toContain("- `/r3`");
+    expect(hidden).toContain("- `/r6`");
+    expect(md).not.toContain("- `/r7`");
+    expect(md).toContain("_…and 1 more in the full report._");
+  });
+
   it("fails only on risks at or above the level", () => {
     expect(risksAtLeast(RESULT, "high")).toHaveLength(1);
     expect(risksAtLeast(RESULT, "low")).toHaveLength(1);

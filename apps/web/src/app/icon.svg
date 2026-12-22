@@ -1,1 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="#16202a"/><rect x="6" y="15" width="20" height="7" rx="1" fill="#f2cf3e"/><path d="M6 25c3-2 5 2 8 0s5 2 8 0 3-1 4-1" fill="none" stroke="#c2412d" stroke-width="2" stroke-linecap="round"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Key-cap tile like the dashboard chips: one changed symbol (ink) spreading to two it affects (red pencil). -->
+  <rect x="2.5" y="3.5" width="28.5" height="27.5" rx="7.5" fill="#24211c"/>
+  <rect x="1" y="1" width="28.5" height="27.5" rx="7.5" fill="#f0cf5a" stroke="#24211c" stroke-width="2"/>
+  <path d="M11 14.75C15 14.75 16 8.75 20 8.75M11 14.75C15 14.75 16 20.75 20 20.75" fill="none" stroke="#24211c" stroke-width="2.2" stroke-linecap="round"/>
+  <circle cx="8.75" cy="14.75" r="3.75" fill="#24211c"/>
+  <circle cx="22" cy="8.75" r="3.4" fill="#c2412d" stroke="#24211c" stroke-width="1.6"/>
+  <circle cx="22" cy="20.75" r="3.4" fill="#c2412d" stroke="#24211c" stroke-width="1.6"/>
+</svg>

@@ -73,11 +73,25 @@ const name = (id: string) => id.slice(id.lastIndexOf("#") + 1);
 const cell = (s: string) => s.replace(/\|/g, "\\|").replace(/\n/g, " ");
 
 /** Short Markdown for a PR/MR comment or the job summary: counts, what to review first, routes, tests. */
-export function ciSummary(r: AnalysisResult, o: { maxItems?: number } = {}): string {
+export function ciSummary(r: AnalysisResult, o: { maxItems?: number; foldedItems?: number } = {}): string {
   const max = o.maxItems ?? 10;
+  const folded = o.foldedItems ?? 100; // keeps three folded lists well under GitHub's comment size limit
   const risks = (r.risks ?? []).filter((x) => x.level !== "info");
   const head = r.headCommit === "WORKING_TREE" ? "working tree" : r.headCommit.slice(0, 8);
-  const more = (n: number) => (n > max ? [`_…and ${n - max} more in the full report._`, ""] : []);
+  // First `max` lines in view, the next `folded` behind a click (<details> renders on GitHub and GitLab).
+  const list = (lines: string[], header: string[] = []) => {
+    const rest = lines.slice(max, max + folded);
+    const left = lines.length - max - rest.length;
+    return [
+      ...header,
+      ...lines.slice(0, max),
+      "",
+      ...(rest.length
+        ? ["<details>", `<summary>Show ${rest.length} more</summary>`, "", ...header, ...rest, "", "</details>", ""]
+        : []),
+      ...(left > 0 ? [`_…and ${left} more in the full report._`, ""] : []),
+    ];
+  };
   const out = [
     MARKER,
     "## Impact analysis",
@@ -90,35 +104,24 @@ export function ciSummary(r: AnalysisResult, o: { maxItems?: number } = {}): str
     out.push(
       "### Review first",
       "",
-      "| Level | Where | Why |",
-      "| --- | --- | --- |",
-      ...risks
-        .slice(0, max)
-        .map(
+      ...list(
+        risks.map(
           (x) =>
             `| ${LEVEL[x.level]} (${x.score}) | \`${cell(x.filePath)}:${x.line}\` ${cell(name(x.symbolId))} | ${cell(x.factors.map((f) => f.reason).join("; "))} |`,
         ),
-      "",
-      ...more(risks.length),
+        ["| Level | Where | Why |", "| --- | --- | --- |"],
+      ),
       "_Risk score: review priority from fixed rules, not a probability of a bug._",
       "",
     );
   }
   if (r.affectedRoutes.length)
-    out.push(
-      "### Affected routes",
-      "",
-      ...r.affectedRoutes.slice(0, max).map((x) => `- \`${x.path}\` (${x.filePath})`),
-      "",
-      ...more(r.affectedRoutes.length),
-    );
+    out.push("### Affected routes", "", ...list(r.affectedRoutes.map((x) => `- \`${x.path}\` (${x.filePath})`)));
   if (r.untestedSymbols.length)
     out.push(
       "### No related test found",
       "",
-      ...r.untestedSymbols.slice(0, max).map((id) => `- \`${id}\``),
-      "",
-      ...more(r.untestedSymbols.length),
+      ...list(r.untestedSymbols.map((id) => `- \`${id}\``)),
       "_Not proof that no test exists._",
       "",
     );

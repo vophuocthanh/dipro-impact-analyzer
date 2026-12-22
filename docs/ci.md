@@ -25,7 +25,7 @@ CLI là package npm `@dipro/impact-cli` (lệnh `dipro-impact`), phát hành dư
 npm install -g https://github.com/vophuocthanh/dipro-impact-analyzer/releases/latest/download/dipro-impact-cli.tgz
 
 # Ghim một phiên bản cụ thể
-npm install -g https://github.com/vophuocthanh/dipro-impact-analyzer/releases/download/cli-v0.7.3/dipro-impact-cli-0.7.3.tgz
+npm install -g https://github.com/vophuocthanh/dipro-impact-analyzer/releases/download/cli-v0.7.4/dipro-impact-cli-0.7.4.tgz
 
 # Nếu repo này chuyển sang private: tải bằng gh (token chỉ cần quyền đọc repo này), rồi cài file
 gh release download -R vophuocthanh/dipro-impact-analyzer -p dipro-impact-cli.tgz
