@@ -6,6 +6,8 @@ test.skip(!process.env.DIPRO_TEST_DATABASE_URL, "needs DIPRO_TEST_DATABASE_URL")
 test("add a project, analyze a branch, follow the impact to its evidence", async ({ page }) => {
   test.setTimeout(180_000); // two analyses in one flow
   const repo = join(process.env.DIPRO_E2E_ROOT!, "shop");
+  // The first-visit tour would cover the page and block the clicks below.
+  await page.addInitScript(() => localStorage.setItem("dipro-tour-seen", "1"));
 
   // M01: register the repository.
   await page.goto("/");

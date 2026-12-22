@@ -236,7 +236,7 @@ export function GraphExplorer({ id, start }: { id: string; start?: string }) {
         <p className="mt-1 text-[13px] text-muted">Không có đường phụ thuộc giữa hai symbol này.</p>
       )}
 
-      <div className="panel mt-3 h-[max(26rem,calc(100dvh-21rem))] overflow-hidden">
+      <div data-tour="graph" className="panel mt-3 h-[max(26rem,calc(100dvh-21rem))] overflow-hidden">
         {graph.isError ? (
           <p className="p-4 text-pencil">{graph.error.message}</p>
         ) : !graph.data ? (

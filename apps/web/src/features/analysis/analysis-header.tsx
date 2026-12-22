@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { refName, short, when } from "@/lib/format";
 import { StatusText } from "./status";
+import { Tour } from "./tour";
 import { useResult } from "./use-analysis";
 
 export function AnalysisHeader({ run, projectName }: { run: AnalysisRecord; projectName?: string }) {
@@ -32,14 +33,17 @@ export function AnalysisHeader({ run, projectName }: { run: AnalysisRecord; proj
           Phân tích
         </p>
         <div className="mt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-          <h1 className="flex flex-wrap items-baseline gap-x-3 text-2xl font-bold break-all md:text-[28px]">
+          <h1
+            data-tour="title"
+            className="flex flex-wrap items-baseline gap-x-3 text-2xl font-bold break-all md:text-[28px]"
+          >
             <span>{refName(run.baseRef)}</span>
             <span aria-label="so với" className="font-sans text-muted">
               ←
             </span>
             <span>{refName(run.headRef)}</span>
           </h1>
-          <p className="flex flex-wrap gap-2">
+          <p data-tour="chips" className="flex flex-wrap gap-2">
             <span
               className={`chip ${run.status === "completed" ? "bg-sage" : run.status === "failed" ? "bg-peach" : ""}`}
             >
@@ -62,6 +66,7 @@ export function AnalysisHeader({ run, projectName }: { run: AnalysisRecord; proj
       </header>
       {run.status === "completed" && (
         <nav
+          data-tour="tabs"
           aria-label="Phần của kết quả"
           className="sticky top-0 z-20 -mx-5 mt-5 flex gap-1.5 overflow-x-auto border-b-[1.5px] border-ink/15 bg-paper/95 px-5 pt-1 pb-3 backdrop-blur md:-mx-10 md:px-10"
         >
@@ -90,6 +95,7 @@ export function AnalysisHeader({ run, projectName }: { run: AnalysisRecord; proj
               </Link>
             );
           })}
+          <Tour base={base} />
         </nav>
       )}
     </>

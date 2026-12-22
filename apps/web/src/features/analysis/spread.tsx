@@ -29,7 +29,7 @@ export function Spread({ r }: { r: AnalysisResult }) {
   ];
   const per = Math.max(1, Math.ceil(Math.max(...columns.map((c) => c.n)) / MAX_DOTS));
   return (
-    <section aria-label="Thay đổi lan tới đâu" className="panel p-5">
+    <section data-tour="spread" aria-label="Thay đổi lan tới đâu" className="panel p-5">
       <h2 className="text-lg leading-7 font-bold">
         {r.changedSymbols.length} symbol đổi trong {r.changedFiles.length} file,{" "}
         {r.impactFindings.length

@@ -21,7 +21,7 @@ export default function AnalysisLayout({ children, params }: { children: ReactNo
   return (
     <div>
       <AnalysisHeader run={r} projectName={project.data?.name} />
-      <div className="mt-6">
+      <div data-tour="page" className="mt-6">
         {unfinished ? (
           <Progress id={id} initialStage={r.stage} />
         ) : r.status === "completed" ? (
